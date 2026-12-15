@@ -54,6 +54,50 @@ try {
   await page.getByRole('button', { name: 'Aanmelden' }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Reservaties' }).isVisible(), false);
 
+  await page.unroute('**/api/workshop-admin**');
+  let authorized = false;
+  const booking = {
+    id: '649c64cb-3a65-4f34-9295-da49f32bb667', reference_number: '42', name: 'Mobiele klant',
+    email: 'test@example.test', phone: '0470000000', drop_at: future + 'T17:00:00Z',
+    due_date: preferred, status: 'planned', skis: 2, snowboards: 0, priority: 0, notes: '', items: [],
+  };
+  const week = { available: 2, used: 1, total: 2, sessions: [], blocked: [], late: [] };
+  await page.route('**/api/workshop-admin**', async route => {
+    const req = route.request();
+    if (req.method() === 'POST') {
+      const data = req.postDataJSON();
+      if (data.action === 'login') {
+        authorized = true;
+        return route.fulfill({ json: { signedIn: true } });
+      }
+      assert.equal(authorized, true);
+      assert.equal(data.action, 'receive');
+      assert.equal(data.id, booking.id);
+      assert.equal(data.skis, 1);
+      assert.equal(data.items[0].label, '1');
+      booking.skis = data.skis;
+      booking.status = 'received';
+      booking.items = [{ id: 'item-1', label: '1', type: 'ski', status: 'received' }];
+      return route.fulfill({ json: { saved: true } });
+    }
+    if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
+    const params = new URL(req.url()).searchParams;
+    if (params.has('week')) return route.fulfill({ json: week });
+    if (params.has('queue')) return route.fulfill({ json: { bookings: [booking], labels: ['1', '2'], unfinished: booking.items.length } });
+    if (params.has('overview')) return route.fulfill({ json: { drop: [], pickup: [], received: booking.items.length, working: 0, ready: 0, week } });
+    if (params.has('notifications')) return route.fulfill({ json: [] });
+    return route.fulfill({ json: { bookings: [booking], hasNext: false } });
+  });
+  await page.locator('#workshop-login').getByLabel('E-mailadres', { exact: true }).fill('beheer@example.test');
+  await page.getByLabel('Wachtwoord').fill('uitsluitend-test');
+  await page.getByRole('button', { name: 'Aanmelden' }).click();
+  await page.getByText('Ontvangst registreren', { exact: true }).click();
+  const bench = page.locator('#werkvoorraad');
+  await bench.getByLabel('Ontvangen paar ski’s').fill('1');
+  await bench.getByRole('button', { name: 'Ontvangst bevestigen' }).click();
+  await bench.getByRole('heading', { name: 'Label 1 · Paar ski’s' }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
   let pickup = 0;
   await page.route('**/api/workshop-status', route => {
     const data = route.request().postDataJSON();
