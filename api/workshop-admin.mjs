@@ -7,6 +7,8 @@ import {
 
 import { changePlanning, readWeek } from '../src/lib/planning-server.mjs';
 
+import { changeWorkbench, readQueue, readOverview } from '../src/lib/workbench-server.mjs';
+
 function cookie(token, maxAge) {
   return sessionCookie + '=' + token + '; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=' + maxAge;
 }
@@ -19,6 +21,8 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       await requireAdmin(token, config);
       const params = new URL(req.url, 'https://speedmakers.eu').searchParams;
+      if (params.has('queue')) return res.status(200).json(await readQueue(params.get('queue'), config));
+      if (params.has('overview')) return res.status(200).json(await readOverview(config));
       if (params.has('week')) return res.status(200).json(await readWeek(params.get('week'), config));
       return res.status(200).json(await bookingHistory(config, params));
     }
@@ -39,6 +43,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ signedOut: true });
     }
     await requireAdmin(token, config);
+    if (input.area === 'workbench') return res.status(200).json(await changeWorkbench(input, config));
     if (input.area === 'planning') return res.status(200).json(await changePlanning(input, config));
     return res.status(200).json(await adminBooking(input, config));
   } catch (error) {
