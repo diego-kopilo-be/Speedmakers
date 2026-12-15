@@ -12,6 +12,9 @@ const messages = {
   request_conflict: 'Deze aanvraag is al verwerkt. Start een nieuwe reservatie om verder te gaan.',
   invalid_session: 'Kies geldige onderhoudsuren in blokken van 30 minuten.',
   overlapping_session: 'Dit onderhoudsmoment overlapt met een bestaande sessie.',
+  duplicate_label: 'Dit materiaallabel is al actief. Kies een vrij label.',
+  invalid_items: 'Controleer de ontvangen materiaalaantallen en labels.',
+  invalid_status: 'Die statuswijziging is niet mogelijk. Vernieuw de werkvoorraad.',
   booking_closed: 'Deze reservatie is afgesloten.',
   booking_received: 'Het materiaal is al ontvangen. Gebruik de werkplaats om het op te volgen.',
 };

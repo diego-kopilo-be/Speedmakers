@@ -1,5 +1,6 @@
 ---
 import SiteLayout from '../../layouts/SiteLayout.astro';
+import WorkshopBench from '../../components/WorkshopBench.astro';
 import WorkshopPlanning from '../../components/WorkshopPlanning.astro';
 import WorkshopBookingFields from '../../components/WorkshopBookingFields.astro';
 import '../../styles/workshop.css';
@@ -17,13 +18,13 @@ import '../../styles/workshop.css';
       <div class="workshop-actions">
         <a href="#overzicht">Overzicht</a>
         <a href="#reservaties">Reservaties / Planning</a>
+        <a href="#werkvoorraad">Werkplaats</a>
+        <a href="#instellingen">Instellingen</a>
         <button id="workshop-logout" class="secondary" type="button">Uitloggen</button>
       </div>
       <section id="overzicht">
         <h2>Overzicht</h2>
-        <div id="workshop-overview" class="workshop-card">
-          <p>Zoek een reservatie of open de actieve werkvoorraad.</p>
-        </div>
+        <div id="workshop-overview" class="workshop-card"></div>
       </section>
       <section id="reservaties">
         <h2>Reservaties</h2>
@@ -58,6 +59,7 @@ import '../../styles/workshop.css';
         </div>
       </section>
       <WorkshopPlanning />
+      <WorkshopBench />
     </div>
   </section>
 </SiteLayout>
