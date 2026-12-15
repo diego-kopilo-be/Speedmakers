@@ -30,4 +30,7 @@ second=$!
 wait "$first"
 wait "$second"
 result=$(sort "$check_output/first" "$check_output/second" | tr '\n' ' ')
-test "$result" = 'f t '
+if [[ "$result" != 'f t ' ]]; then
+  printf 'Expected one booking with a capacity warning and one without. Received: %s\n' "$result" >&2
+  exit 1
+fi
