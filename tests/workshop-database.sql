@@ -6,6 +6,7 @@ declare
   time_a timestamptz;
   booking uuid;
   another uuid;
+  cancelled uuid;
   key uuid := gen_random_uuid();
   first_item uuid;
   second_item uuid;
@@ -39,6 +40,14 @@ begin
     raise exception 'blocked delivery accepted';
   exception when sqlstate 'PT422' then null;
   end;
+  generated := public.workshop_create_booking(data || '{"name":"Another family member"}',gen_random_uuid(),'test');
+  select id into cancelled from public.bookings where reference_number=(generated->>'reference')::bigint;
+  perform public.workshop_update_booking(cancelled,null,true);
+  if jsonb_array_length(public.workshop_search_bookings('workshop-test@example.org','history',1)) <> 1
+    or jsonb_array_length(public.workshop_search_bookings('workshop-test@example.org','active',1)) <> 2
+    or (select name from public.bookings where id=cancelled) <> 'Another family member' then
+    raise exception 'shared contact history or cancellation was lost';
+  end if;
   perform public.workshop_receive(booking,'[{"type":"ski","label":"9100001"},{"type":"snowboard","label":"9100002"}]');
   if (select snowboards from public.bookings where id=booking) <> 1 then raise exception 'received count did not change'; end if;
   begin
@@ -50,6 +59,11 @@ begin
   select id into second_item from public.booking_items where booking_id=booking and label='9100002';
   if public.workshop_item_status(first_item,'ready') <> 'working' then raise exception 'booking became ready prematurely'; end if;
   if public.workshop_item_status(second_item,'ready') <> 'ready' then raise exception 'booking did not become ready'; end if;
+  begin
+    perform public.workshop_customer_pickup(booking,grant_nonce,time_a + interval '1 day');
+    raise exception 'blocked pickup accepted';
+  exception when sqlstate 'PT422' then null;
+  end;
   perform public.workshop_customer_pickup(booking,grant_nonce,time_a + interval '2 days');
   perform public.workshop_customer_pickup(booking,grant_nonce,time_a + interval '2 days');
   if (select count(*) from public.notifications where booking_id=booking) <> 3 then raise exception 'notification events missing or duplicated'; end if;
@@ -63,7 +77,13 @@ begin
   perform public.workshop_item_status(first_item,'collected');
   if public.workshop_item_status(second_item,'collected') <> 'collected' then raise exception 'booking did not become collected'; end if;
   perform public.workshop_receive(another,'[{"type":"ski","label":"9100001"}]');
-end $$;
+  perform public.workshop_manage_planning('week-template', jsonb_build_object('sessions',jsonb_build_array(
+    jsonb_build_object('start',time_a + interval '7 days','end',time_a + interval '7 days 3 hours'),
+    jsonb_build_object('start',time_a + interval '12 days' - interval '8 hours','end',time_a + interval '12 days' - interval '3 hours'),
+    jsonb_build_object('start',time_a + interval '13 days' - interval '8 hours','end',time_a + interval '13 days' - interval '3 hours')
+  )));
+  if (public.workshop_week(week+7)->>'total')::integer <> 26 then raise exception 'wrong exceptional capacity'; end if;
+end $;
 
 do $$
 begin
