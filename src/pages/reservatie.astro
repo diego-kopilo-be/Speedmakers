@@ -39,7 +39,9 @@ import '../styles/workshop.css';
       await populate();
       requestId = crypto.randomUUID();
     } catch (error) {
-      feedback.textContent = error instanceof Error ? error.message : 'Probeer opnieuw.';
+      feedback.textContent = error instanceof TypeError
+        ? 'Je reservatie kon niet bevestigd worden. Probeer dezelfde aanvraag opnieuw.'
+        : error instanceof Error ? error.message : 'Probeer opnieuw.';
     } finally {
       button.disabled = false;
     }
