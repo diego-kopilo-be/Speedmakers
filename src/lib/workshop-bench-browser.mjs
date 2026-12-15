@@ -67,7 +67,7 @@ function receiveForm(booking, suggestions) {
   }
   const save = element('button', 'Ontvangst bevestigen');
   form.append(counts, fields, save);
-  counts.onchange = configureLabels;
+  counts.oninput = configureLabels;
   form.onsubmit = event => {
     event.preventDefault();
     if (save.disabled) return;

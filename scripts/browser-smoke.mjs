@@ -95,7 +95,11 @@ try {
   await page.getByText('Ontvangst registreren', { exact: true }).click();
   const bench = page.locator('#werkvoorraad');
   await bench.getByLabel('Ontvangen paar ski’s').fill('1');
+  await page.waitForFunction(() => document.querySelectorAll('#werkvoorraad input[name=label]').length === 1);
+  const saving = page.waitForResponse(response => response.url().endsWith('/api/workshop-admin') &&
+    response.request().method() === 'POST' && response.request().postDataJSON().action === 'receive');
   await bench.getByRole('button', { name: 'Ontvangst bevestigen' }).click();
+  assert.ok((await saving).ok());
   await bench.getByRole('heading', { name: 'Label 1 · Paar ski’s' }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
