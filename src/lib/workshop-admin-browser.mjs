@@ -129,6 +129,7 @@ async function showPanel() {
   await loadBookings();
   login.hidden = true;
   panel.hidden = false;
+  document.dispatchEvent(new Event('workshop:signed-in'));
   report();
 }
 

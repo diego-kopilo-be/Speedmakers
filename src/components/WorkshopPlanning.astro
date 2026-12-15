@@ -1,0 +1,52 @@
+<section id="planning">
+  <h2>Weekplanning</h2>
+  <form id="workshop-week">
+    <label>Datum in de week<input name="week" type="date" required /></label>
+    <button>Toon week</button>
+  </form>
+  <p id="planning-message" role="status"></p>
+  <p id="planning-summary"></p>
+  <ul id="planning-late"></ul>
+  <details>
+    <summary>Week invullen met standaarduren</summary>
+    <form id="planning-template">
+      <label>Capaciteit
+        <select name="pattern"><option value="normal">Normaal · 22 stuks</option><option value="exceptional">Uitzonderlijk · 26 stuks</option></select>
+      </label>
+      <label>Flexibele weekavond
+        <select name="weekday" required><option value="">Kies een weekdag</option><option value="0">Maandag</option><option value="1">Dinsdag</option><option value="2">Woensdag</option><option value="3">Donderdag</option><option value="4">Vrijdag</option></select>
+      </label>
+      <div class="workshop-grid">
+        <label>Start weekavond<input name="evening" type="time" step="1800" required /></label>
+        <label>Start zaterdag<input name="saturday" type="time" step="1800" required /></label>
+        <label>Start zondag<input name="sunday" type="time" step="1800" required /></label>
+      </div>
+      <button>Week invullen</button>
+    </form>
+  </details>
+  <h3>Onderhoudsmomenten</h3>
+  <div id="planning-sessions"></div>
+  <form id="planning-session-form">
+    <div class="workshop-grid">
+      <label>Datum<input name="date" type="date" required /></label>
+      <label>Start<input name="start" type="time" step="1800" required /></label>
+      <label>Einde<input name="end" type="time" step="1800" required /></label>
+    </div>
+    <button>Sessie opslaan</button>
+  </form>
+  <h3>Aflever- en afhaalmomenten blokkeren</h3>
+  <form id="planning-block-form">
+    <div class="workshop-grid">
+      <label>Datum<input name="date" type="date" required /></label>
+      <label>Tijdslot<select name="start"><option value="">Volledige dag</option></select></label>
+    </div>
+    <div class="workshop-actions">
+      <button value="block">Blokkeren</button>
+      <button value="unblock" class="secondary">Deblokkeren</button>
+    </div>
+  </form>
+  <ul id="planning-blocks"></ul>
+</section>
+<script>
+  import '../lib/workshop-planning-browser.mjs';
+</script>
