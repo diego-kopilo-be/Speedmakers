@@ -147,8 +147,10 @@ function agenda(title, items) {
 }
 
 async function refresh() {
-  const query = encodeURIComponent(search.elements.q.value);
-  const [data, stats] = await Promise.all([request(api + '?queue=' + query), request(api + '?overview')]);
+  const [data, stats] = await Promise.all([
+    request(api, { action: 'search-queue', q: search.elements.q.value }),
+    request(api + '?overview'),
+  ]);
   if (document.querySelector('#workshop-admin').hidden) return;
   const bookings = data.bookings.map(booking => renderBooking(booking, data.labels));
   queue.replaceChildren(...(bookings.length ? bookings : [element('p', 'Geen open reservaties gevonden.')]));

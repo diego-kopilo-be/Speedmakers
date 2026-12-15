@@ -7,7 +7,7 @@ export function readOverview(config) {
 }
 
 export function readQueue(query, config) {
-  if (query.length > 254) throw new WorkshopError(422, 'Zoek op naam, reservatienummer of materiaallabel.');
+  if (typeof query !== 'string' || query.length > 254) throw new WorkshopError(422, 'Zoek op naam, reservatienummer of materiaallabel.');
   return rpc('workshop_queue', { p_query: query.trim() }, config);
 }
 

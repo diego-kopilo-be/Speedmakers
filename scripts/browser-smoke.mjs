@@ -70,7 +70,9 @@ try {
         authorized = true;
         return route.fulfill({ json: { signedIn: true } });
       }
-      assert.equal(authorized, true);
+      if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
+      if (data.action === 'search-bookings') return route.fulfill({ json: { bookings: [booking], hasNext: false } });
+      if (data.action === 'search-queue') return route.fulfill({ json: { bookings: [booking], labels: ['1', '2'], unfinished: booking.items.length } });
       assert.equal(data.action, 'receive');
       assert.equal(data.id, booking.id);
       assert.equal(data.skis, 1);
@@ -83,7 +85,6 @@ try {
     if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
     const params = new URL(req.url()).searchParams;
     if (params.has('week')) return route.fulfill({ json: week });
-    if (params.has('queue')) return route.fulfill({ json: { bookings: [booking], labels: ['1', '2'], unfinished: booking.items.length } });
     if (params.has('overview')) return route.fulfill({ json: { drop: [], pickup: [], received: booking.items.length, working: 0, ready: 0, week } });
     if (params.has('notifications')) return route.fulfill({ json: [] });
     return route.fulfill({ json: { bookings: [booking], hasNext: false } });

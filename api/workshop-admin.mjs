@@ -26,10 +26,9 @@ export default async function handler(req, res) {
       await requireAdmin(token, config);
       const params = new URL(req.url, 'https://speedmakers.eu').searchParams;
       if (params.has('notifications')) return res.status(200).json(await rpc('workshop_notifications_admin', { p_action: 'list', p_id: null }, config));
-      if (params.has('queue')) return res.status(200).json(await readQueue(params.get('queue'), config));
       if (params.has('overview')) return res.status(200).json(await readOverview(config));
       if (params.has('week')) return res.status(200).json(await readWeek(params.get('week'), config));
-      return res.status(200).json(await bookingHistory(config, params));
+      return res.status(200).json(await bookingHistory(config, new URLSearchParams()));
     }
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'GET, POST');
@@ -48,6 +47,13 @@ export default async function handler(req, res) {
       return res.status(200).json({ signedOut: true });
     }
     await requireAdmin(token, config);
+    if (input.action === 'search-bookings') {
+      const params = new URLSearchParams({ q: input.q ?? '', status: input.status ?? 'active', page: input.page ?? '1' });
+      return res.status(200).json(await bookingHistory(config, params));
+    }
+    if (input.action === 'search-queue') {
+      return res.status(200).json(await readQueue(input.q, config));
+    }
     if (input.area === 'communications') {
       if (!uuidPattern.test(input.id) || !['retry', 'revoke', 'anonymize'].includes(input.action)) {
         throw new WorkshopError(422, 'Ongeldige actie.');

@@ -114,9 +114,7 @@ function renderBooking(booking) {
 }
 
 async function loadBookings() {
-  const params = new URLSearchParams(new FormData(search));
-  params.set('page', String(page));
-  const result = await request(api + '?' + params);
+  const result = await request(api, { ...Object.fromEntries(new FormData(search)), action: 'search-bookings', page });
   const items = result.bookings.map(renderBooking);
   if (!items.length) {
     const empty = document.createElement('p');
