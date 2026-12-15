@@ -1,0 +1,19 @@
+---
+---
+<html lang="nl"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Plan je onderhoud | Speedmakers</title></head>
+<body><main><a href="/">← Speedmakers</a><h1>Plan je onderhoud</h1><p>Breng je materiaal naar ons atelier in Slijpe.</p>
+<form id="booking"><label>Naam<input name="name" required maxlength="120" autocomplete="name"/></label><label>E-mail<input name="email" type="email" required autocomplete="email"/></label><label>Telefoon<input name="phone" type="tel" required autocomplete="tel"/></label><div class="grid"><label>Paar ski's<input name="skis" type="number" min="0" max="100" value="0" required/></label><label>Snowboards<input name="snowboards" type="number" min="0" max="100" value="0" required/></label></div><label>Afleverdatum<input name="dropDate" type="date" required/></label><label>Tijdslot<select name="dropSlot" required><option value="">Kies eerst een datum</option></select></label><label>Gewenste afhaaldatum<input name="dueDate" type="date" required/></label><label>Opmerkingen<textarea name="notes" maxlength="1000"></textarea></label><p>De gewenste afhaaldatum is geen garantie.</p><button type="submit">Controleer reservatie</button><p id="result" role="status" aria-live="polite"></p></form></main>
+<script>
+import {slots,validateBooking} from '../lib/workshop.mjs';
+const form=document.querySelector<HTMLFormElement>('#booking')!;
+const drop=form.elements.namedItem('dropDate') as HTMLInputElement;
+const due=form.elements.namedItem('dueDate') as HTMLInputElement;
+const select=form.elements.namedItem('dropSlot') as HTMLSelectElement;
+const result=document.querySelector('#result')!;
+drop.min=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels'}).format(new Date());
+drop.addEventListener('change',()=>{select.replaceChildren(new Option('Kies een tijdslot',''),...slots(drop.value).map(s=>new Option(s.start+' – '+s.end,s.start)));due.min=drop.value;});
+form.addEventListener('submit',e=>{e.preventDefault();const data=Object.fromEntries(new FormData(form));const booking={...data,skis:Number(data.skis),snowboards:Number(data.snowboards)};result.textContent=validateBooking(booking)?'Gegevens zijn geldig. Online reserveren is nog niet beschikbaar; er is niets opgeslagen.':'Controleer de aantallen, datums en het tijdslot.';});
+</script>
+<style>
+:global(*){box-sizing:border-box} :global(body){margin:0;background:#f4f6f8;color:#14232e;font:16px system-ui,sans-serif} main{max-width:640px;margin:auto;padding:24px} form{display:grid;gap:16px;background:white;padding:20px;border-radius:12px} label{display:grid;gap:6px;font-weight:600} input,select,textarea,button{font:inherit;min-height:48px;width:100%;padding:10px;border:1px solid #87939d;border-radius:8px} button{background:#14232e;color:white;font-weight:700;cursor:pointer} .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px} p{line-height:1.5} a{color:inherit}
+</style></body></html>
