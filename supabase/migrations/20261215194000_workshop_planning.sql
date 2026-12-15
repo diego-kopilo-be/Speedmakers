@@ -13,7 +13,7 @@ begin
   select coalesce(jsonb_object_agg(b.id, jsonb_build_object(
     'reference', b.reference_number::text, 'remaining',
       case when b.status = 'planned' then b.skis + b.snowboards else i.unfinished end,
-    'priority', b.priority, 'due', b.due_date, 'created', b.created_at,
+    'priority', b.priority, 'due', b.due_date,
     'release', case when b.status = 'planned' then b.drop_at + interval '30 minutes' else statement_timestamp() end,
     'completed', null
   )), '{}'::jsonb) into jobs
@@ -33,9 +33,9 @@ begin
     slot_count := slot_count + 1;
     select entry.key, work.remaining into job
     from jsonb_each(jobs) entry
-    cross join lateral jsonb_to_record(entry.value) work(remaining integer, priority integer, due date, release timestamptz, created timestamptz)
+    cross join lateral jsonb_to_record(entry.value) work(remaining integer, priority integer, due date, release timestamptz, reference bigint)
     where work.remaining > 0 and work.release <= slot
-    order by work.priority desc, work.due, work.release, work.created, entry.key
+    order by work.priority desc, work.due, work.release, work.reference
     limit 1;
     if found then
       used_count := used_count + 1;
