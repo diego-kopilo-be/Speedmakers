@@ -1,0 +1,76 @@
+begin;
+
+do $$
+declare
+  week date := current_date + (8-extract(isodow from current_date)::integer);
+  time_a timestamptz;
+  booking uuid;
+  another uuid;
+  key uuid := gen_random_uuid();
+  first_item uuid;
+  second_item uuid;
+  grant_nonce uuid;
+  generated jsonb;
+  mail jsonb;
+  data jsonb;
+  week_info jsonb;
+begin
+  time_a := (week + time '18:00') at time zone 'Europe/Brussels';
+  perform public.workshop_manage_planning('week-template', jsonb_build_object('sessions',jsonb_build_array(
+    jsonb_build_object('start',time_a,'end',time_a + interval '3 hours'),
+    jsonb_build_object('start',time_a+interval '5 days' - interval '8 hours','end',time_a+interval '5 days' - interval '4 hours'),
+    jsonb_build_object('start',time_a+interval '6 days' - interval '8 hours','end',time_a+interval '6 days' - interval '4 hours')
+  )));
+  week_info := public.workshop_week(week);
+  if (week_info->>'total')::integer <> 22 then raise exception 'wrong normal capacity %', week_info; end if;
+  perform public.workshop_manage_planning('day-block',jsonb_build_object('date',week+1));
+  data := jsonb_build_object('name','Workshop integration test','email','workshop-test@example.org','phone','0470000000',
+    'skis',2,'snowboards',0,'drop_at',time_a,'due_date',week+1,'notes','');
+  generated := public.workshop_create_booking(data,key,'test');
+  if generated ? 'warning' then raise exception 'expected enough capacity: %', generated; end if;
+  if public.workshop_create_booking(data,key,'test')->>'reference' <> generated->>'reference' then raise exception 'retry returned different booking'; end if;
+  select id,status_nonce into booking,grant_nonce from public.bookings where reference_number=(generated->>'reference')::bigint;
+  generated := public.workshop_create_booking(data || '{"skis":22}',gen_random_uuid(),'test');
+  if not (generated ? 'warning') then raise exception 'capacity reused'; end if;
+  select id into another from public.bookings where reference_number=(generated->>'reference')::bigint;
+  if booking = another then raise exception 'two bookings for the same customer collapsed'; end if;
+  begin
+    perform public.workshop_create_booking(data || jsonb_build_object('drop_at',time_a+interval '1 day','due_date',week+2),gen_random_uuid(),'test');
+    raise exception 'blocked delivery accepted';
+  exception when sqlstate 'PT422' then null;
+  end;
+  perform public.workshop_receive(booking,'[{"type":"ski","label":"9100001"},{"type":"snowboard","label":"9100002"}]');
+  if (select snowboards from public.bookings where id=booking) <> 1 then raise exception 'received count did not change'; end if;
+  begin
+    perform public.workshop_receive(another,'[{"type":"ski","label":"9100001"}]');
+    raise exception 'label reused while active';
+  exception when sqlstate 'PT409' then null;
+  end;
+  select id into first_item from public.booking_items where booking_id=booking and label='9100001';
+  select id into second_item from public.booking_items where booking_id=booking and label='9100002';
+  if public.workshop_item_status(first_item,'ready') <> 'working' then raise exception 'booking became ready prematurely'; end if;
+  if public.workshop_item_status(second_item,'ready') <> 'ready' then raise exception 'booking did not become ready'; end if;
+  perform public.workshop_customer_pickup(booking,grant_nonce,time_a + interval '2 days');
+  perform public.workshop_customer_pickup(booking,grant_nonce,time_a + interval '2 days');
+  if (select count(*) from public.notifications where booking_id=booking) <> 3 then raise exception 'notification events missing or duplicated'; end if;
+  select m into mail from public.workshop_claim_notifications(10) m where (m->>'booking_id')::uuid=booking and m->>'kind'='booked';
+  if mail is null then raise exception 'outbox did not claim confirmation'; end if;
+  if exists (select 1 from public.workshop_claim_notifications(10) m where m->>'id'=mail->>'id') then raise exception 'duplicate claim'; end if;
+  perform public.workshop_finish_notification((mail->>'id')::uuid,(mail->>'lease')::uuid,null,'retry');
+  if not exists (select 1 from public.notifications where id=(mail->>'id')::uuid and status='pending' and next_attempt_at>statement_timestamp()) then
+    raise exception 'outbox did not schedule retry';
+  end if;
+  perform public.workshop_item_status(first_item,'collected');
+  if public.workshop_item_status(second_item,'collected') <> 'collected' then raise exception 'booking did not become collected'; end if;
+  perform public.workshop_receive(another,'[{"type":"ski","label":"9100001"}]');
+end $$;
+
+do $$
+begin
+  if has_table_privilege('anon','public.bookings','SELECT') or has_table_privilege('authenticated','public.booking_items','SELECT')
+    or has_function_privilege('anon','public.workshop_create_booking(jsonb,uuid,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.workshop_overview()','EXECUTE') then
+    raise exception 'A privileged workshop table or procedure is accessible from the browser';
+  end if;
+end $$;
+rollback;

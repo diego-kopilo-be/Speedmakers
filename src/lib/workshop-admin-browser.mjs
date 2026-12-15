@@ -25,6 +25,7 @@ function handleError(error) {
   if (error.status === 401) {
     panel.hidden = true;
     results.replaceChildren();
+    document.dispatchEvent(new Event('workshop:signed-out'));
     resetEditor();
     login.hidden = false;
   }
@@ -79,6 +80,33 @@ function renderBooking(booking) {
       await request(api, { action: 'cancel', id: booking.id });
       await loadBookings();
       report('Reservatie geannuleerd.');
+    }));
+  }
+  if (booking.phone) {
+    const dialing = booking.phone.replace(/\D/g, '');
+    const international = dialing.startsWith('00') ? dialing.slice(2) :
+      booking.phone.startsWith('+') ? dialing : dialing.startsWith('0') ? '32' + dialing.slice(1) : '';
+    if (international) {
+      const link = document.createElement('a');
+      link.href = 'https://wa.me/' + international + '?text=' +
+        encodeURIComponent('Dag ' + booking.name + ', even een bericht over je Speedmakers-reservatie SM-' + booking.reference_number + '.');
+      link.rel = 'noopener noreferrer';
+      link.target = '_blank';
+      link.textContent = 'WhatsApp';
+      actions.append(link);
+    }
+    actions.append(action('Statuslink intrekken', async () => {
+      if (!confirm('De persoonlijke statuslink van SM-' + booking.reference_number + ' intrekken?')) return;
+      await request(api, { area: 'communications', action: 'revoke', id: booking.id });
+      report('Statuslink ingetrokken.');
+    }));
+  }
+  if (booking.phone && ['collected', 'cancelled'].includes(booking.status)) {
+    actions.append(action('Anonimiseren', async () => {
+      if (!confirm('De persoonsgegevens van SM-' + booking.reference_number + ' definitief verwijderen?')) return;
+      await request(api, { area: 'communications', action: 'anonymize', id: booking.id });
+      await loadBookings();
+      report('Persoonsgegevens verwijderd.');
     }));
   }
   card.append(actions);
@@ -192,3 +220,42 @@ showPanel().catch(error => {
   handleError(error);
   if (error.status === 401) report();
 });
+
+const outbox = document.querySelector('#outbox-results');
+const outboxFeedback = document.querySelector('#outbox-message');
+const notificationLabels = { booked: 'Reservatiebevestiging', ready: 'Materiaal klaar', pickup: 'Afhaalbevestiging' };
+const deliveryLabels = { pending: 'In wachtrij', sent: 'Verzonden', failed: 'Mislukt' };
+
+async function loadOutbox() {
+  outboxFeedback.textContent = '';
+  try {
+    const events = await request(api + '?notifications=1');
+    const cards = events.map(event => {
+      const card = document.createElement('article');
+      card.className = 'workshop-card';
+      const text = document.createElement('p');
+      text.textContent = 'SM-' + event.reference_number + ' · ' + notificationLabels[event.kind] + ' · ' +
+        deliveryLabels[event.status] + ' · ' + event.attempts + ' poging(en) · ' +
+        displayDateTime.format(new Date(event.sent_at || event.created_at));
+      card.append(text);
+      if (event.status === 'failed' && event.last_error === 'invalid') {
+        card.append(action('Opnieuw proberen', async () => {
+          await request(api, { area: 'communications', action: 'retry', id: event.id });
+          await loadOutbox();
+        }));
+      } else if (event.last_error === 'review') {
+        const review = document.createElement('p');
+        review.textContent = 'Controleer de afleverstatus in Resend.';
+        card.append(review);
+      }
+      return card;
+    });
+    if (!cards.length) outboxFeedback.textContent = 'Er zijn nog geen verzendingen.';
+    outbox.replaceChildren(...cards);
+  } catch (error) {
+    outboxFeedback.textContent = error.message;
+  }
+}
+document.querySelector('#outbox-refresh').addEventListener('click', loadOutbox);
+document.addEventListener('workshop:signed-in', loadOutbox);
+document.addEventListener('workshop:signed-out', () => { outbox.replaceChildren(); outboxFeedback.textContent = ''; });

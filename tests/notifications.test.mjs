@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { signedStatusToken, customerBooking, customerStatus } from '../src/lib/status-server.mjs';
+import { deliverNotification } from '../src/lib/outbox-server.mjs';
+
+const id = 'fd6b2cf4-ef66-45a3-b7d7-3f2648d0f898';
+const nonce = '24b065d6-b169-49e1-8a2d-12674d97b03f';
+const token = signedStatusToken(id, nonce, 'secret-for-test');
+const record = {
+  status_nonce: nonce, status_expires_at: '2099-12-30T00:00:00.000Z',
+  id, reference_number: '42', status: 'ready', drop_at: '2027-01-08T17:00:00Z',
+  due_date: '2027-01-09', pickup_at: null, skis: 1, snowboards: 0,
+};
+const config = {
+  statusSecret: 'secret-for-test', url: 'https://db.example.test', key: 'stub',
+  fetcher: async () => Response.json([record]),
+};
+const event = {
+  id, lease: 'stub-lease', nonce, booking_id: id, kind: 'booked', event_key: 'workshop/' + id + '/booked',
+  payload: { reference: '42', name: 'Testklant', email: 'klant@example.test', drop: record.drop_at, due: record.due_date, skis: 1, snowboards: 0 },
+};
+
+test('customer sees one booking and no authentication material', async () => {
+  const { booking } = await customerStatus({ action: 'status', token }, config);
+  assert.equal(booking.reference_number, '42');
+  assert.equal(booking.status_nonce, undefined);
+  assert.equal(booking.id, undefined);
+  assert.equal(booking.email, undefined);
+});
+test('revoked, expired and modified status links are rejected', async () => {
+  for (const change of [{ status_nonce: null }, { status_expires_at: '2025-01-01T00:00:00Z' }]) {
+    const fetcher = async () => Response.json([{ ...record, ...change }]);
+    await assert.rejects(customerBooking(token, { ...config, fetcher }), { status: 404 });
+  }
+  const firstSignatureCharacter = token.indexOf('.') + 1;
+  const modified = token.slice(0, firstSignatureCharacter) +
+    (token[firstSignatureCharacter] === 'a' ? 'b' : 'a') + token.slice(firstSignatureCharacter + 1);
+  await assert.rejects(customerBooking(modified, config), { status: 404 });
+});
+test('ambiguous resend failure is retried using the same idempotency key and preview recipient', async () => {
+  const results = [];
+  const deliveries = [];
+  const db = { ...config, fetcher: async (url, options) => {
+    assert.match(url, /workshop_finish_notification$/);
+    results.push(JSON.parse(options.body));
+    return new Response(null, { status: 204 });
+  } };
+  const resend = async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    deliveries.push(options);
+    if (deliveries.length === 1) throw new Error('Temporary interruption');
+    return Response.json({ id: 'mail-id' });
+  };
+  const settings = { apiKey: 'staff-only', from: 'workshop@example.test', base: new URL('https://preview.example.test'), recipient: 'preview@example.test' };
+  assert.equal(await deliverNotification(event, db, settings, resend), false);
+  assert.equal(await deliverNotification(event, db, settings, resend), true);
+  assert.equal(results[0].p_error, 'retry');
+  assert.equal(results[1].p_delivery, 'mail-id');
+  assert.equal(deliveries[0].headers['Idempotency-Key'], deliveries[1].headers['Idempotency-Key']);
+  const payload = JSON.parse(deliveries[1].body);
+  assert.deepEqual(payload.to, ['preview@example.test']);
+  assert.match(payload.text, /SM-42/);
+  assert.match(payload.text, /reservatiestatus\/#/);
+});

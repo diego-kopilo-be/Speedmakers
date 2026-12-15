@@ -1,0 +1,22 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { workshop } from '../content/business.js';
+import '../styles/workshop.css';
+---
+<SiteLayout title="Je reservatie" description="Status van je onderhoud bij Speedmakers" privatePage>
+  <section class="workshop workshop--narrow">
+    <h1>Je onderhoud</h1>
+    <p id="customer-message" role="status">Bezig met laden…</p>
+    <div id="customer-booking" class="workshop-card" hidden></div>
+    <form id="customer-pickup" hidden>
+      <h2>Kies je afhaalmoment</h2>
+      <p>{workshop.street}, {workshop.city}</p>
+      <label>Datum<input name="date" type="date" required /></label>
+      <label>Tijdslot<select name="time" required><option value="">Kies eerst een datum</option></select></label>
+      <button>Bevestig afhaalmoment</button>
+    </form>
+  </section>
+</SiteLayout>
+<script>
+  import '../lib/workshop-status-browser.mjs';
+</script>
