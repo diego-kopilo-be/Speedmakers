@@ -83,7 +83,7 @@ begin
     jsonb_build_object('start',time_a + interval '13 days' - interval '8 hours','end',time_a + interval '13 days' - interval '3 hours')
   )));
   if (public.workshop_week(week+7)->>'total')::integer <> 26 then raise exception 'wrong exceptional capacity'; end if;
-end $;
+end $$;
 
 do $$
 begin
