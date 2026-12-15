@@ -13,7 +13,7 @@ begin
   select coalesce(jsonb_object_agg(b.id, jsonb_build_object(
     'reference', b.reference_number::text, 'remaining',
       case when b.status = 'planned' then b.skis + b.snowboards else i.unfinished end,
-    'priority', b.priority, 'due', b.due_date,
+    'priority', b.priority, 'due', b.due_date, 'created', b.created_at,
     'release', case when b.status = 'planned' then b.drop_at + interval '30 minutes' else statement_timestamp() end,
     'completed', null
   )), '{}'::jsonb) into jobs
@@ -33,9 +33,9 @@ begin
     slot_count := slot_count + 1;
     select entry.key, work.remaining into job
     from jsonb_each(jobs) entry
-    cross join lateral jsonb_to_record(entry.value) work(remaining integer, priority integer, due date, release timestamptz)
+    cross join lateral jsonb_to_record(entry.value) work(remaining integer, priority integer, due date, release timestamptz, created timestamptz)
     where work.remaining > 0 and work.release <= slot
-    order by work.priority desc, work.due, work.release, entry.key
+    order by work.priority desc, work.due, work.release, work.created, entry.key
     limit 1;
     if found then
       used_count := used_count + 1;
@@ -58,19 +58,33 @@ declare
   booking_uuid uuid;
   plan jsonb;
   due date := (p_booking->>'due_date')::date;
-  completed date;
+  completed timestamptz;
+  alternative date;
 begin
   result := public.workshop_create_booking_base(p_booking, p_request_id, p_scope);
   if result ? 'limited' then return result; end if;
   select id into booking_uuid from public.bookings where request_id = p_request_id;
   plan := public.workshop_forecast(greatest(due + 29, current_date + 29)::timestamp at time zone 'Europe/Brussels');
   if plan->'jobs' ? booking_uuid::text then
-    completed := ((plan->'jobs'->booking_uuid::text->>'completed')::timestamptz at time zone 'Europe/Brussels')::date;
+    completed := (plan->'jobs'->booking_uuid::text->>'completed')::timestamptz;
     if completed is null then
       return result || jsonb_build_object('warning', 'We kunnen je gewenste datum nog niet bevestigen. We nemen contact op over de planning.');
-    elsif completed >= due then
-      return result || jsonb_build_object('alternativeDate', completed + 1, 'warning',
-        'Je gewenste datum is krap. Het eerst haalbare afhaalmoment is naar verwachting vanaf ' || to_char(completed + 1, 'DD/MM/YYYY') || '.');
+    elsif (completed at time zone 'Europe/Brussels')::date >= due then
+      select t::date into alternative
+      from generate_series(due::timestamp, (due + 42)::timestamp, interval '30 minutes') t
+      where (t at time zone 'Europe/Brussels') >= completed
+      and (
+        (extract(isodow from t) between 1 and 5 and t::time >= time '18:00' and t::time < time '20:30')
+        or (extract(isodow from t) in (6,7) and t::time >= time '18:30' and t::time < time '20:00')
+        or (extract(isodow from t) = 7 and t::time >= time '09:30' and t::time < time '11:30')
+      )
+      and not exists (select 1 from public.blocked_slots where start_at = t at time zone 'Europe/Brussels')
+      order by t limit 1;
+      if alternative is not null then
+        return result || jsonb_build_object('alternativeDate', alternative, 'warning',
+          'Je gewenste datum is krap. Het eerst haalbare afhaalmoment is naar verwachting vanaf ' || to_char(alternative, 'DD/MM/YYYY') || '.');
+      end if;
+      return result || jsonb_build_object('warning', 'We kunnen je gewenste datum nog niet bevestigen. We nemen contact op over de planning.');
     end if;
   end if;
   return result;
@@ -116,6 +130,11 @@ begin
     insert into public.blocked_slots(start_at)
     select t at time zone 'Europe/Brussels'
     from generate_series(beginning + interval '9 hours 30 minutes', beginning + interval '20 hours', interval '30 minutes') t
+    where (
+      (extract(isodow from t) between 1 and 5 and t::time >= time '18:00' and t::time < time '20:30')
+      or (extract(isodow from t) in (6,7) and t::time >= time '18:30' and t::time < time '20:00')
+      or (extract(isodow from t) = 7 and t::time >= time '09:30' and t::time < time '11:30')
+    )
     on conflict do nothing;
   when 'day-unblock' then
     delete from public.blocked_slots where start_at >= beginning at time zone 'Europe/Brussels'
