@@ -65,12 +65,20 @@ begin
   where status = 'pending' and (lease_until is null or lease_until < statement_timestamp())
     and first_attempt_at <= statement_timestamp() - interval '22 hours';
 
+  update public.notifications n set status = 'failed', last_error = 'superseded', lease = null, lease_until = null
+  from public.bookings b
+  where b.id = n.booking_id and n.status = 'pending'
+    and (n.lease_until is null or n.lease_until < statement_timestamp())
+    and (b.status = 'cancelled' or
+      (n.kind = 'pickup' and (n.payload->>'pickup')::timestamptz is distinct from b.pickup_at));
+
   return query with chosen as (
     select n.id from public.notifications n
     join public.bookings b on b.id = n.booking_id
     where n.status = 'pending' and n.payload is not null
       and n.next_attempt_at <= statement_timestamp() and (n.lease_until is null or n.lease_until < statement_timestamp())
       and b.status_nonce is not null and b.status_expires_at > statement_timestamp()
+      and (n.kind = 'booked' or b.status in ('ready','collected'))
     order by n.next_attempt_at,n.id
     for update of n skip locked
     limit least(greatest(p_limit,1),10)

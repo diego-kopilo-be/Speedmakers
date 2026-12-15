@@ -235,7 +235,7 @@ async function loadOutbox() {
       card.className = 'workshop-card';
       const text = document.createElement('p');
       text.textContent = 'SM-' + event.reference_number + ' · ' + notificationLabels[event.kind] + ' · ' +
-        deliveryLabels[event.status] + ' · ' + event.attempts + ' poging(en) · ' +
+        (event.last_error === 'superseded' ? 'Vervallen' : deliveryLabels[event.status]) + ' · ' + event.attempts + ' poging(en) · ' +
         displayDateTime.format(new Date(event.sent_at || event.created_at));
       card.append(text);
       if (event.status === 'failed' && event.last_error === 'invalid') {

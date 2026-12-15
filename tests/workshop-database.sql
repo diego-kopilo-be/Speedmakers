@@ -69,6 +69,9 @@ begin
   if (select count(*) from public.notifications where booking_id=booking) <> 3 then raise exception 'notification events missing or duplicated'; end if;
   select m into mail from public.workshop_claim_notifications(10) m where (m->>'booking_id')::uuid=booking and m->>'kind'='booked';
   if mail is null then raise exception 'outbox did not claim confirmation'; end if;
+  if not exists (select 1 from public.notifications where booking_id=cancelled and last_error='superseded' and lease is null) then
+    raise exception 'a cancelled booking still has a deliverable confirmation';
+  end if;
   if exists (select 1 from public.workshop_claim_notifications(10) m where m->>'id'=mail->>'id') then raise exception 'duplicate claim'; end if;
   perform public.workshop_finish_notification((mail->>'id')::uuid,(mail->>'lease')::uuid,null,'retry');
   if not exists (select 1 from public.notifications where id=(mail->>'id')::uuid and status='pending' and next_attempt_at>statement_timestamp()) then
