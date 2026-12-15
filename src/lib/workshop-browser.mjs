@@ -17,8 +17,10 @@ export async function request(url, body, signal) {
   const response = await fetch(url, body === undefined ? { signal } : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
   });
-  const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
+  const result = response.headers.get('Content-Type')?.includes('application/json') ? await response.json() : null;
+  if (!response.ok || !result) {
+    throw Object.assign(new Error(result?.error || 'De werkplaats is tijdelijk niet beschikbaar.'), { status: response.status });
+  }
   return result;
 }
 
