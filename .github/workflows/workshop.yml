@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17
@@ -36,11 +36,12 @@ jobs:
       - run: npm run build
       - name: Apply migrations and run PostgreSQL integration tests
         run: |
-          psql -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key);'
+          psql -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key);'
           for migration in supabase/migrations/*.sql; do
             psql -v ON_ERROR_STOP=1 -f "$migration"
           done
           psql -v ON_ERROR_STOP=1 -f tests/workshop-database.sql
+          bash tests/workshop-concurrency.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/browser-smoke.mjs

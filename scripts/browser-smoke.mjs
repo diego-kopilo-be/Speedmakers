@@ -73,6 +73,13 @@ try {
   await page.getByRole('button', { name: 'Bevestig afhaalmoment' }).click();
   await page.getByText('Je afhaalmoment is opgeslagen.').waitFor();
   assert.equal(pickup, 1);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  for (const [path, name] of [['/', 'Ski- en snowboard'], ['/faq/', 'Veelgestelde vragen'], ['/contactgegevens/', 'Contact']]) {
+    const response = await page.goto(url + path);
+    assert.ok(response.ok());
+    await page.getByRole('heading', { name: new RegExp(name, 'i') }).first().waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

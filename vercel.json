@@ -2,12 +2,12 @@
   "crons": [
     {
       "path": "/api/workshop-notifications",
-      "schedule": "*/10 * * * *"
+      "schedule": "0 4 * * *"
     }
   ],
   "headers": [
     {
-      "source": "/reservatiestatus",
+      "source": "/reservatiestatus/",
       "headers": [
         {
           "key": "Referrer-Policy",
