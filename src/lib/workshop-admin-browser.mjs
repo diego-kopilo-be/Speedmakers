@@ -25,6 +25,7 @@ function handleError(error) {
   if (error.status === 401) {
     panel.hidden = true;
     results.replaceChildren();
+    document.dispatchEvent(new Event('workshop:signed-out'));
     resetEditor();
     login.hidden = false;
   }

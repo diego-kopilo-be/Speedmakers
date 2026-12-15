@@ -106,7 +106,10 @@ function renderBooking(booking, suggestions) {
   }));
   if (booking.status === 'planned') {
     const registration = document.createElement('details');
-    registration.append(element('summary', 'Ontvangst registreren'), receiveForm(booking, suggestions));
+    registration.append(element('summary', 'Ontvangst registreren'));
+    registration.addEventListener('toggle', () => {
+      if (registration.open && !registration.querySelector('form')) registration.append(receiveForm(booking, suggestions));
+    });
     entry.append(registration);
     return entry;
   }
@@ -132,7 +135,10 @@ function renderBooking(booking, suggestions) {
 function agenda(title, items) {
   const section = document.createElement('section');
   section.append(element('h3', title));
-  if (!items.length) return section.appendChild(element('p', 'Geen gepland.')).parentElement;
+  if (!items.length) {
+    section.append(element('p', 'Geen gepland.'));
+    return section;
+  }
   const list = document.createElement('ul');
   list.append(...items.map(item => element('li',
     displayDateTime.format(new Date(item.time)) + ' · ' + item.name + ' · SM-' + item.reference)));
@@ -143,6 +149,7 @@ function agenda(title, items) {
 async function refresh() {
   const query = encodeURIComponent(search.elements.q.value);
   const [data, stats] = await Promise.all([request(api + '?queue=' + query), request(api + '?overview')]);
+  if (document.querySelector('#workshop-admin').hidden) return;
   const bookings = data.bookings.map(booking => renderBooking(booking, data.labels));
   queue.replaceChildren(...(bookings.length ? bookings : [element('p', 'Geen open reservaties gevonden.')]));
   document.querySelector('#bench-count').textContent = data.unfinished + ' stukken ontvangen of in behandeling · ' +
@@ -155,3 +162,11 @@ async function refresh() {
 
 search.onsubmit = event => { event.preventDefault(); void run(refresh); };
 document.addEventListener('workshop:signed-in', () => { void run(refresh); });
+
+document.addEventListener('workshop:signed-out', () => {
+  queue.replaceChildren();
+  overview.replaceChildren();
+  search.reset();
+  feedback.textContent = '';
+  document.querySelector('#bench-count').textContent = '';
+});
