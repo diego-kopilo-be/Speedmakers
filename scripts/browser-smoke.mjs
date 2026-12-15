@@ -69,7 +69,7 @@ try {
   await page.getByRole('heading', { name: 'Kies je afhaalmoment' }).waitFor();
   assert.ok(!page.url().includes('test-status-token'));
   await page.getByLabel('Datum', { exact: true }).fill(preferred);
-  await page.getByLabel('Tijdslot', { exact: true }).selectOption('18:00');
+  await page.getByRole('combobox', { name: 'Tijdslot' }).selectOption('18:00');
   await page.getByRole('button', { name: 'Bevestig afhaalmoment' }).click();
   await page.getByText('Je afhaalmoment is opgeslagen.').waitFor();
   assert.equal(pickup, 1);

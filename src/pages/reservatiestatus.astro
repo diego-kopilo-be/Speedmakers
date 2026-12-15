@@ -12,7 +12,10 @@ import '../styles/workshop.css';
       <h2>Kies je afhaalmoment</h2>
       <p>{workshop.street}, {workshop.city}</p>
       <label>Datum<input name="date" type="date" required /></label>
-      <label>Tijdslot<select name="time" required><option value="">Kies eerst een datum</option></select></label>
+      <div>
+        <label for="pickup-time">Tijdslot</label>
+        <select id="pickup-time" name="time" required><option value="">Kies eerst een datum</option></select>
+      </div>
       <button>Bevestig afhaalmoment</button>
     </form>
   </section>
