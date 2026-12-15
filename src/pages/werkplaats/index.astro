@@ -1,0 +1,64 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import WorkshopBookingFields from '../../components/WorkshopBookingFields.astro';
+import '../../styles/workshop.css';
+---
+<SiteLayout title="Werkplaats" description="Speedmakers-beheeromgeving" privatePage>
+  <section class="workshop">
+    <h1>Speedmakers-werkplaats</h1>
+    <p id="admin-status" role="status">Bezig met laden…</p>
+    <form id="workshop-login" hidden>
+      <label>E-mailadres<input name="email" type="email" autocomplete="username" required /></label>
+      <label>Wachtwoord<input name="password" type="password" autocomplete="current-password" required /></label>
+      <button>Aanmelden</button>
+    </form>
+    <div id="workshop-admin" hidden>
+      <div class="workshop-actions">
+        <a href="#overzicht">Overzicht</a>
+        <a href="#reservaties">Reservaties / Planning</a>
+        <button id="workshop-logout" class="secondary" type="button">Uitloggen</button>
+      </div>
+      <section id="overzicht">
+        <h2>Overzicht</h2>
+        <div id="workshop-overview" class="workshop-card">
+          <p>Zoek een reservatie of open de actieve werkvoorraad.</p>
+        </div>
+      </section>
+      <section id="reservaties">
+        <h2>Reservaties</h2>
+        <details id="booking-editor">
+          <summary>Reservatie toevoegen of wijzigen</summary>
+          <form id="admin-booking">
+            <h3 id="booking-editor-title">Nieuwe reservatie</h3>
+            <WorkshopBookingFields admin />
+            <div class="workshop-actions">
+              <button>Opslaan</button>
+              <button type="button" class="secondary" id="admin-booking-reset">Nieuwe invoer</button>
+            </div>
+          </form>
+        </details>
+        <form id="booking-search">
+          <label>Zoeken<input name="q" type="search" placeholder="Naam, gsm, e-mail, reservatienummer of label" maxlength="254" /></label>
+          <label>Status
+            <select name="status">
+              <option value="active">Actief</option><option value="history">Historisch</option><option value="">Alle reservaties</option>
+              <option value="planned">Gepland</option><option value="received">Ontvangen</option>
+              <option value="working">In onderhoud</option><option value="ready">Klaar</option>
+              <option value="collected">Afgehaald</option><option value="cancelled">Geannuleerd</option>
+            </select>
+          </label>
+          <button>Zoeken</button>
+        </form>
+        <div id="booking-results"></div>
+        <div class="workshop-actions">
+          <button id="booking-prev" type="button" class="secondary">Vorige</button>
+          <span id="booking-page"></span>
+          <button id="booking-next" type="button" class="secondary">Volgende</button>
+        </div>
+      </section>
+    </div>
+  </section>
+</SiteLayout>
+<script>
+  import '../../lib/workshop-admin-browser.mjs';
+</script>

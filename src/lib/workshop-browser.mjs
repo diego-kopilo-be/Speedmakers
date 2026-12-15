@@ -1,0 +1,61 @@
+import { slots } from './workshop.mjs';
+
+export const bookingStatusLabels = {
+  planned: 'Gepland', received: 'Ontvangen', working: 'In onderhoud',
+  ready: 'Klaar', collected: 'Afgehaald', cancelled: 'Geannuleerd',
+};
+
+export const dateFormatter = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Brussels' });
+export const timeFormatter = new Intl.DateTimeFormat('nl-BE', {
+  timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+export const displayDateTime = new Intl.DateTimeFormat('nl-BE', {
+  timeZone: 'Europe/Brussels', dateStyle: 'medium', timeStyle: 'short',
+});
+
+export async function request(url, body, signal) {
+  const response = await fetch(url, body === undefined ? { signal } : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
+  });
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
+  return result;
+}
+
+export function reservationInput(form, requestId) {
+  const values = Object.fromEntries(new FormData(form));
+  return { ...values, skis: Number(values.skis), snowboards: Number(values.snowboards), requestId };
+}
+
+export function bindDropSlots(form, { publicForm = false, onError = () => {} } = {}) {
+  const drop = form.elements.namedItem('dropDate');
+  const due = form.elements.namedItem('dueDate');
+  const select = form.elements.namedItem('dropSlot');
+  let active;
+  if (publicForm) drop.min = dateFormatter.format(new Date());
+
+  async function populate(selected = '') {
+    active?.abort();
+    const date = drop.value;
+    select.replaceChildren(new Option(date ? 'Kies een tijdslot' : 'Kies eerst een datum', ''));
+    due.min = date;
+    if (!date) return;
+    if (!publicForm) {
+      select.append(...slots(date).map(slot => new Option(slot.start + ' – ' + slot.end, slot.start)));
+      select.value = selected;
+      return;
+    }
+    const controller = new AbortController();
+    active = controller;
+    try {
+      const result = await request('/api/workshop-booking?date=' + encodeURIComponent(date), undefined, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!result.slots.length) throw new Error('Geen beschikbare aflevertijdsloten. Kies een andere datum.');
+      select.append(...result.slots.map(slot => new Option(slot.start + ' – ' + slot.end, slot.start)));
+    } catch (error) {
+      if (!controller.signal.aborted) onError(error.message);
+    }
+  }
+  drop.addEventListener('change', () => { onError(''); void populate(); });
+  return populate;
+}

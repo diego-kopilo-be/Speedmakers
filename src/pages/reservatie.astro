@@ -1,20 +1,47 @@
 ---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import WorkshopBookingFields from '../components/WorkshopBookingFields.astro';
+import { workshop } from '../content/business.js';
+import '../styles/workshop.css';
 ---
-<html lang="nl"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Plan je onderhoud | Speedmakers</title></head>
-<body><main><a href="/">← Speedmakers</a><h1>Plan je onderhoud</h1><p>Breng je materiaal naar ons atelier in Slijpe.</p>
-<form id="booking"><label>Naam<input name="name" required maxlength="120" autocomplete="name"/></label><label>E-mail<input name="email" type="email" required autocomplete="email"/></label><label>Adres (optioneel)<input name="address" maxlength="300" autocomplete="street-address"/></label><label hidden>Website<input name="website" tabindex="-1" autocomplete="off"/></label><label>Telefoon<input name="phone" type="tel" required autocomplete="tel"/></label><div class="grid"><label>Paar ski's<input name="skis" type="number" min="0" max="100" value="0" required/></label><label>Snowboards<input name="snowboards" type="number" min="0" max="100" value="0" required/></label></div><label>Afleverdatum<input name="dropDate" type="date" required/></label><label>Tijdslot<select name="dropSlot" required><option value="">Kies eerst een datum</option></select></label><label>Gewenste afhaaldatum<input name="dueDate" type="date" required/></label><label>Opmerkingen<textarea name="notes" maxlength="1000"></textarea></label><p>De gewenste afhaaldatum is geen garantie.</p><button type="submit">Reserveer onderhoud</button><p id="result" role="status" aria-live="polite"></p></form></main>
+<SiteLayout title="Plan je onderhoud" description="Reserveer onderhoud voor je ski’s of snowboard in het Speedmakers-atelier in Slijpe.">
+  <section class="workshop workshop--narrow">
+    <h1>Plan je onderhoud</h1>
+    <p>Breng je materiaal naar ons atelier in de {workshop.street}, {workshop.city}.</p>
+    <form id="booking">
+      <WorkshopBookingFields />
+      <p>We houden rekening met je gewenste datum en laten je weten zodra je materiaal klaar is.</p>
+      <button type="submit">Reserveer onderhoud</button>
+      <p id="booking-feedback" role="status"></p>
+    </form>
+  </section>
+</SiteLayout>
 <script>
-import {slots,validateBooking} from '../lib/workshop.mjs';
-const form=document.querySelector<HTMLFormElement>('#booking')!;
-const drop=form.elements.namedItem('dropDate') as HTMLInputElement;
-const due=form.elements.namedItem('dueDate') as HTMLInputElement;
-const select=form.elements.namedItem('dropSlot') as HTMLSelectElement;
-const result=document.querySelector('#result')!;
-drop.min=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels'}).format(new Date());
-drop.addEventListener('change',()=>{select.replaceChildren(new Option('Kies een tijdslot',''),...slots(drop.value).map(s=>new Option(s.start+' – '+s.end,s.start)));due.min=drop.value;});
-let requestId=crypto.randomUUID();
-form.addEventListener('submit',async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(form));const booking={...data,skis:Number(data.skis),snowboards:Number(data.snowboards),requestId};if(!validateBooking(booking)){result.textContent='Controleer de aantallen, datums en het tijdslot.';return;}const button=form.querySelector('button')!;button.disabled=true;try{const response=await fetch('/api/workshop-booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(booking)});const reply=await response.json();if(!response.ok)throw new Error(reply.error);result.textContent=reply.duplicate?'Deze aanvraag werd al verwerkt.':'Reservatie ontvangen: SM-'+reply.reference;form.reset();select.replaceChildren(new Option('Kies eerst een datum',''));requestId=crypto.randomUUID();}catch(err){result.textContent='Opslaan niet bevestigd. Probeer opnieuw.';}finally{button.disabled=false;}});
+  import { bindDropSlots, request, reservationInput } from '../lib/workshop-browser.mjs';
+  const form = document.querySelector<HTMLFormElement>('#booking')!;
+  const feedback = document.querySelector('#booking-feedback')!;
+  const button = form.querySelector('button')!;
+  const populate = bindDropSlots(form, {
+    publicForm: true, onError: message => { feedback.textContent = message; },
+  });
+  let requestId = crypto.randomUUID();
+  form.addEventListener('input', () => { if (!button.disabled) requestId = crypto.randomUUID(); });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    feedback.textContent = 'Bezig met reserveren…';
+    try {
+      const reply = await request('/api/workshop-booking', reservationInput(form, requestId));
+      feedback.textContent = 'Reservatie ontvangen (SM-' + reply.reference + ').' +
+        (reply.warning ? ' ' + reply.warning : '');
+      form.reset();
+      await populate();
+      requestId = crypto.randomUUID();
+    } catch (error) {
+      feedback.textContent = error instanceof Error ? error.message : 'Probeer opnieuw.';
+    } finally {
+      button.disabled = false;
+    }
+  });
 </script>
-<style>
-:global(*){box-sizing:border-box} :global(body){margin:0;background:#f4f6f8;color:#14232e;font:16px system-ui,sans-serif} main{max-width:640px;margin:auto;padding:24px} form{display:grid;gap:16px;background:white;padding:20px;border-radius:12px} label{display:grid;gap:6px;font-weight:600} input,select,textarea,button{font:inherit;min-height:48px;width:100%;padding:10px;border:1px solid #87939d;border-radius:8px} button{background:#14232e;color:white;font-weight:700;cursor:pointer} .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px} p{line-height:1.5} a{color:inherit}
-</style></body></html>

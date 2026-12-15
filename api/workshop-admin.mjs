@@ -1,0 +1,43 @@
+import {
+  adminBooking, bookingHistory, requireAdmin, sessionCookie, sessionToken, signIn, signOut,
+} from '../src/lib/admin-server.mjs';
+import {
+  configFromEnvironment, jsonBody, prepareResponse, requestScope, requireSameOrigin, sendError, WorkshopError,
+} from '../src/lib/workshop-server.mjs';
+
+function cookie(token, maxAge) {
+  return sessionCookie + '=' + token + '; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=' + maxAge;
+}
+
+export default async function handler(req, res) {
+  prepareResponse(res);
+  try {
+    const config = configFromEnvironment();
+    const token = sessionToken(req);
+    if (req.method === 'GET') {
+      await requireAdmin(token, config);
+      const params = new URL(req.url, 'https://speedmakers.eu').searchParams;
+      return res.status(200).json(await bookingHistory(config, params));
+    }
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'GET, POST');
+      throw new WorkshopError(405, 'Ongeldige aanvraag.');
+    }
+    requireSameOrigin(req);
+    const input = jsonBody(req);
+    if (input.action === 'login') {
+      const session = await signIn(input, config, requestScope(req, 'login', config));
+      res.setHeader('Set-Cookie', cookie(session.access_token, Math.min(3600, session.expires_in)));
+      return res.status(200).json({ signedIn: true });
+    }
+    if (input.action === 'logout') {
+      res.setHeader('Set-Cookie', cookie('', 0));
+      await signOut(token, config);
+      return res.status(200).json({ signedOut: true });
+    }
+    await requireAdmin(token, config);
+    return res.status(200).json(await adminBooking(input, config));
+  } catch (error) {
+    return sendError(res, error);
+  }
+}
