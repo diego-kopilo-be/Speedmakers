@@ -17,7 +17,7 @@ const logout = document.querySelector('#workshop-logout');
 const back = document.querySelector('#workshop-back');
 const views = [...panel.querySelectorAll('[data-workshop-view]')];
 
-function showView(focus = false) {
+function showView(focus = false, notify = false) {
   const view = views.find(section => '#' + section.id === location.hash) ||
     (location.hash === '#verzendingen' ? document.querySelector('#instellingen') : views[0]);
   for (const section of views) section.hidden = section !== view;
@@ -27,10 +27,10 @@ function showView(focus = false) {
     view.querySelector('h2').focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
-  document.dispatchEvent(new CustomEvent('workshop:view', { detail: view.id }));
+  if (notify && !panel.hidden) document.dispatchEvent(new CustomEvent('workshop:view', { detail: view.id }));
 }
 
-window.addEventListener('hashchange', () => showView(true));
+window.addEventListener('hashchange', () => showView(true, true));
 let page = 1;
 let editing = null;
 let requestId = crypto.randomUUID();
@@ -171,6 +171,8 @@ function editBooking(booking) {
   for (const [field, value] of Object.entries(values)) form.elements.namedItem(field).value = value ?? '';
   void populate(timeFormatter.format(drop));
   document.querySelector('#booking-editor-title').textContent = 'Reservatie SM-' + booking.reference_number;
+  const extra = form.querySelector('details');
+  if (extra) extra.open = Boolean(booking.address || booking.notes);
   editor.open = true;
   editor.scrollIntoView();
   form.elements.namedItem('name').focus();
@@ -178,6 +180,8 @@ function editBooking(booking) {
 
 function resetEditor() {
   form.reset();
+  const extra = form.querySelector('details');
+  if (extra) extra.open = false;
   void populate();
   editing = null;
   requestId = crypto.randomUUID();
@@ -262,6 +266,9 @@ search.addEventListener('submit', event => {
 });
 prev.addEventListener('click', () => { page--; loadBookings().catch(handleError); });
 next.addEventListener('click', () => { page++; loadBookings().catch(handleError); });
+document.addEventListener('workshop:view', event => {
+  if (event.detail === 'reservaties') void loadBookings().catch(handleError);
+});
 showPanel().catch(error => {
   handleError(error);
   if (error.status === 401) report();

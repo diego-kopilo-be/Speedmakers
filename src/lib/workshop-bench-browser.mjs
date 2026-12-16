@@ -208,6 +208,9 @@ async function refresh() {
 
 search.onsubmit = event => { event.preventDefault(); void run(refresh); };
 document.addEventListener('workshop:signed-in', () => { void run(refresh); });
+document.addEventListener('workshop:view', event => {
+  if (event.detail === 'overzicht' || event.detail === 'werkvoorraad') void run(refresh);
+});
 
 document.addEventListener('workshop:signed-out', () => {
   queue.replaceChildren();

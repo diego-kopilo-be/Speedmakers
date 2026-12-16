@@ -93,6 +93,7 @@ try {
   await page.getByLabel('Wachtwoord').fill('uitsluitend-test');
   await page.getByRole('button', { name: 'Aanmelden' }).click();
   const tiles = page.getByRole('navigation', { name: 'Werkplaatstaken' });
+  await tiles.waitFor();
   assert.equal(await tiles.getByRole('link').count(), 4);
   await tiles.getByRole('link', { name: 'Instellingen' }).click();
   await page.getByRole('heading', { name: 'Instellingen' }).waitFor();
@@ -111,6 +112,7 @@ try {
   await page.locator('#booking-results summary').click();
   await page.getByRole('button', { name: 'Wijzigen' }).click();
   assert.equal(await page.locator('#admin-booking').isVisible(), true);
+  assert.equal(await page.locator('#admin-booking').getByLabel('Adres (optioneel)').isVisible(), false);
   await page.getByRole('button', { name: 'Sluiten', exact: true }).click();
   await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Werkvoorraad' }).click();
