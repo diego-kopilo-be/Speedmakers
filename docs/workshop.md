@@ -2,7 +2,7 @@
 
 ## Omgevingen
 
-De Astro-pagina’s blijven statisch. De endpoints in `api/` draaien op Vercel. Gebruik een aparte database en afzenderinstellingen in previews. De productieomgeving gebruikt de bestaande Speedmakers-infrastructuur.
+De Astro-pagina’s blijven statisch. De endpoints in `api/` draaien op Vercel. Voor de eerste beschermde preview wordt het bestaande, lege Supabase-project Speedmakers gebruikt. Maak alleen herkenbare testreservaties en verwerk testmail uitsluitend via `WORKSHOP_PREVIEW_EMAIL`. Ruim de testgegevens op en verwijder de previewtoegang tot deze database voordat echte reservaties worden aangenomen. Gebruik voor previews na livegang een afzonderlijke database of de geïsoleerde GitHub-tests.
 
 | Variabele | Gebruik |
 | --- | --- |
