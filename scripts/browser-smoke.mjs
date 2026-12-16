@@ -145,7 +145,9 @@ try {
   await page.locator('#booking-results').getByText(/Afhalen ·/).waitFor();
   const pickupCard = page.locator('#booking-results').locator('details').first();
   await pickupCard.locator(':scope > summary').click();
-  await pickupCard.getByText('Contactgegevens', { exact: true }).click();
+  assert.equal(await pickupCard.getByText('Contactgegevens', { exact: true }).isVisible(), true);
+  assert.equal(await pickupCard.getByRole('link', { name: '0470000000' }).isVisible(), true);
+  assert.equal(await pickupCard.getByRole('link', { name: 'test@example.test' }).isVisible(), true);
   assert.equal(await pickupCard.getByRole('link', { name: '0470000000' }).getAttribute('href'), 'tel:0470000000');
   assert.equal(await pickupCard.getByRole('link', { name: 'test@example.test' }).getAttribute('href'), 'mailto:test@example.test');
   await pickupCard.getByText('Interne notitie toevoegen', { exact: true }).click();
