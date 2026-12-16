@@ -31,9 +31,18 @@ test('network retries preserve the request ID sent to the database', async () =>
   assert.deepEqual(calls[0], calls[1]);
 });
 test('availability excludes the blocked and elapsed handover slots', async () => {
-  const fetcher = async () => Response.json([{ start_at: '2027-01-08T18:00:00+00:00' }]);
+  const fetcher = async (url, options) => {
+    assert.match(url, /workshop_handover_blocks$/);
+    assert.equal(JSON.parse(options.body).p_date, input.dropDate);
+    return Response.json(['2027-01-08T18:00:00+00:00']);
+  };
   const result = await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T17:29Z'));
   assert.deepEqual(result.map(slot => slot.start), ['18:30', '19:30', '20:00']);
+});
+test('an absent day has no handover slots', async () => {
+  const fetcher = async (url, options) => Response.json(JSON.parse(options.body).p_slots);
+  const result = await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T17:00Z'));
+  assert.deepEqual(result, []);
 });
 test('authentication without the explicit allowlist is denied', async () => {
   const fetcher = async url => Response.json(url.includes('/auth/') ? { id: input.requestId } : []);

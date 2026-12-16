@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { brusselsTime } from '../src/lib/booking-server.mjs';
 
 const url = 'http://127.0.0.1:4321';
 const server = spawn(process.execPath, ['node_modules/astro/astro.js', 'preview', '--host', '127.0.0.1'], { stdio: 'inherit' });
@@ -61,7 +62,10 @@ try {
     email: 'test@example.test', phone: '0470000000', drop_at: future + 'T17:00:00Z',
     due_date: preferred, status: 'planned', skis: 2, snowboards: 0, priority: 0, notes: '', items: [],
   };
-  const week = { available: 2, used: 1, total: 2, sessions: [], blocked: [], late: [] };
+  const readyBooking = { ...booking, id: 'existing-ready', reference_number: '41', name: 'Klant klaar voor afhaling', status: 'ready',
+    items: [{ id: 'ready-1', label: '91', type: 'ski', status: 'ready' }] };
+  const allBookings = [booking, readyBooking];
+  const week = { available: 2, used: 1, total: 2, sessions: [], blocked: [], late: [], absences: [], absence_conflicts: [] };
   await page.route('**/api/workshop-admin**', async route => {
     const req = route.request();
     if (req.method() === 'POST') {
@@ -71,8 +75,31 @@ try {
         return route.fulfill({ json: { signedIn: true } });
       }
       if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
-      if (data.action === 'search-bookings') return route.fulfill({ json: { bookings: [booking], hasNext: false } });
-      if (data.action === 'search-queue') return route.fulfill({ json: { bookings: [booking], labels: ['1', '2'], unfinished: booking.items.length } });
+      if (data.action === 'search-bookings') {
+        return route.fulfill({ json: { bookings: allBookings.filter(row => data.status === 'active' || row.status === data.status), hasNext: false } });
+      }
+      if (data.action === 'search-queue') {
+        const list = data.stage === 'all' ? allBookings :
+          data.stage === 'ready' ? allBookings.filter(row => row.status === 'ready') :
+          allBookings.map(row => ({ ...row, items: row.items.filter(item => item.status === data.stage) })).filter(row => row.items.length);
+        return route.fulfill({ json: { bookings: list, labels: ['1', '2'], unfinished: booking.items.filter(item => item.status !== 'ready').length } });
+      }
+      if (data.action === 'calendar-slot') {
+        const start_at = brusselsTime(data.date, data.start).toISOString();
+        week.sessions = week.sessions.filter(session => session.start_at !== start_at);
+        if (data.enabled) week.sessions.push({ start_at, end_at: new Date(Date.parse(start_at) + 1800000).toISOString() });
+        return route.fulfill({ json: { saved: true } });
+      }
+      if (data.action === 'calendar-absence') {
+        week.absences = data.enabled ? [data.date] : [];
+        return route.fulfill({ json: { saved: true } });
+      }
+      if (data.action === 'item-status') {
+        assert.equal(data.id, 'item-1');
+        booking.items[0].status = data.status;
+        booking.status = data.status;
+        return route.fulfill({ json: { status: data.status } });
+      }
       assert.equal(data.action, 'receive');
       assert.equal(data.id, booking.id);
       assert.equal(data.skis, 1);
@@ -85,7 +112,13 @@ try {
     if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
     const params = new URL(req.url()).searchParams;
     if (params.has('week')) return route.fulfill({ json: week });
-    if (params.has('overview')) return route.fulfill({ json: { drop: [], pickup: [], received: booking.items.length, working: 0, ready: 0, week } });
+    if (params.has('overview')) return route.fulfill({ json: {
+      drop: [], pickup: [], planned: Number(booking.status === 'planned'),
+      received: booking.items.filter(item => item.status === 'received').length,
+      working: booking.items.filter(item => item.status === 'working').length,
+      ready_pickups: allBookings.filter(row => row.status === 'ready').length,
+      next_work: allBookings.filter(row => ['received','working'].includes(row.status)), week,
+    } });
     if (params.has('notifications')) return route.fulfill({ json: [] });
     return route.fulfill({ json: { bookings: [booking], hasNext: false } });
   });
@@ -98,18 +131,36 @@ try {
   await tiles.getByRole('link', { name: 'Instellingen' }).click();
   await page.getByRole('heading', { name: 'Instellingen' }).waitFor();
   assert.equal(await page.locator('#planning-block-form').isVisible(), false);
-  await page.getByText('Beschikbaarheid blokkeren', { exact: true }).click();
+  await page.getByText('Aflever- of afhaalslot blokkeren', { exact: true }).click();
   assert.equal(await page.locator('#planning-block-form').isVisible(), true);
   await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Planning' }).click();
   await page.getByRole('heading', { name: 'Planning', exact: true }).waitFor();
-  assert.equal(await page.locator('#planning-session-form').isVisible(), false);
+  await page.locator('#planning-calendar').waitFor();
+  const halfHour = page.getByRole('button', { name: '18:30', exact: true });
+  await halfHour.click();
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-start="18:30"]');
+    return button?.getAttribute('aria-pressed') === 'true' && !button.disabled;
+  });
+  await halfHour.click();
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-start="18:30"]');
+    return button?.getAttribute('aria-pressed') === 'false' && !button.disabled;
+  });
+  await page.getByRole('button', { name: 'Afwezig', exact: true }).click();
+  await page.getByText('Afwezig. Geen onderhoud, afleveringen of afhalingen.').waitFor();
+  assert.equal(await halfHour.isDisabled(), true);
+  await page.getByRole('button', { name: 'Afwezig opheffen' }).click();
+  await page.waitForFunction(() => !document.querySelector('[data-start="18:30"]').disabled);
   const oldWeek = await page.locator('#planning-range').textContent();
   await page.getByRole('button', { name: 'Volgende week' }).click();
   assert.notEqual(await page.locator('#planning-range').textContent(), oldWeek);
   await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Reservaties' }).click();
   await page.locator('#booking-results summary').click();
+  assert.equal(await page.locator('#booking-results summary').count(), 1);
+  assert.equal(await page.locator('#booking-results').getByText('Klant klaar voor afhaling').count(), 0);
   await page.getByRole('button', { name: 'Wijzigen' }).click();
   assert.equal(await page.locator('#admin-booking').isVisible(), true);
   assert.equal(await page.locator('#admin-booking').getByLabel('Adres (optioneel)').isVisible(), false);
@@ -130,6 +181,17 @@ try {
   assert.ok((await saving).ok());
   await bench.getByRole('heading', { name: 'Label 1 · Paar ski’s' }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const working = bench.getByRole('button', { name: 'In onderhoud', exact: true });
+  assert.equal(await working.getAttribute('data-status'), 'working');
+  await working.click();
+  await bench.locator('.workshop-item [data-status="working"]').waitFor();
+  await page.getByRole('link', { name: 'Overzicht' }).click();
+  await tiles.getByRole('link', { name: 'Planning' }).click();
+  await page.locator('#planning-work').getByRole('link', { name: /SM-42/ }).waitFor();
+  await page.getByRole('link', { name: 'Overzicht' }).click();
+  await page.getByRole('link', { name: /Klaar en nog af te halen/ }).click();
+  await bench.getByText('Klant klaar voor afhaling', { exact: true }).waitFor();
+  assert.equal(await bench.getByText('Mobiele klant', { exact: true }).count(), 0);
 
   let pickup = 0;
   await page.route('**/api/workshop-status', route => {

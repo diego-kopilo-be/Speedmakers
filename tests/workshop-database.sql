@@ -31,6 +31,29 @@ begin
   if generated ? 'warning' then raise exception 'expected enough capacity: %', generated; end if;
   if public.workshop_create_booking(data,key,'test')->>'reference' <> generated->>'reference' then raise exception 'retry returned different booking'; end if;
   select id,status_nonce into booking,grant_nonce from public.bookings where reference_number=(generated->>'reference')::bigint;
+  perform public.workshop_set_calendar(week,time_a + interval '30 minutes',false);
+  perform public.workshop_set_calendar(week,time_a + interval '30 minutes',false);
+  if (public.workshop_week(week)->>'total')::integer <> 21 then
+    raise exception 'unchecking one half-hour did not preserve the remainder of the session';
+  end if;
+  perform public.workshop_set_calendar(week,time_a + interval '30 minutes',true);
+  perform public.workshop_set_calendar(week,time_a + interval '30 minutes',true);
+  if (public.workshop_week(week)->>'total')::integer <> 22 then raise exception 'checking the half-hour did not restore capacity'; end if;
+  perform public.workshop_set_calendar(week,null,true);
+  week_info := public.workshop_week(week);
+  if (week_info->>'total')::integer <> 16 or jsonb_array_length(week_info->'absence_conflicts') <> 1
+    or public.workshop_handover_blocks(week,array[time_a,time_a+interval '30 minutes']) <> array[time_a,time_a+interval '30 minutes']
+    or (select status from public.bookings where id=booking) <> 'planned' then
+    raise exception 'absence did not block capacity and handovers or changed the existing booking';
+  end if;
+  begin
+    perform public.workshop_check_slot(time_a);
+    raise exception 'absence accepted a handover';
+  exception when sqlstate 'PT422' then null;
+  end;
+  perform public.workshop_set_calendar(week,null,false);
+  perform public.workshop_check_slot(time_a);
+  if (public.workshop_week(week)->>'total')::integer <> 22 then raise exception 'ending absence did not restore capacity'; end if;
   generated := public.workshop_create_booking(data || '{"skis":22}',gen_random_uuid(),'test');
   if not (generated ? 'warning') then raise exception 'capacity reused'; end if;
   select id into another from public.bookings where reference_number=(generated->>'reference')::bigint;
@@ -50,6 +73,12 @@ begin
   end if;
   perform public.workshop_receive(booking,'[{"type":"ski","label":"9100001"},{"type":"snowboard","label":"9100002"}]');
   if (select snowboards from public.bookings where id=booking) <> 1 then raise exception 'received count did not change'; end if;
+  if not (public.workshop_forecast(time_a)->'jobs' ? booking::text)
+    or jsonb_array_length(public.workshop_search_bookings('workshop-test@example.org','planned',1)) <> 1
+    or (public.workshop_overview()->>'planned')::integer <> 1
+    or jsonb_array_length(public.workshop_queue('workshop-test@example.org','received')->'bookings') <> 1 then
+    raise exception 'early receipt did not move from reservations to planning and work';
+  end if;
   begin
     perform public.workshop_receive(another,'[{"type":"ski","label":"9100001"}]');
     raise exception 'label reused while active';
@@ -57,8 +86,19 @@ begin
   end;
   select id into first_item from public.booking_items where booking_id=booking and label='9100001';
   select id into second_item from public.booking_items where booking_id=booking and label='9100002';
+  if public.workshop_item_status(first_item,'working') <> 'working'
+    or jsonb_array_length(public.workshop_queue('workshop-test@example.org','working')->'bookings'->0->'items') <> 1 then
+    raise exception 'working queue did not distinguish individual items';
+  end if;
   if public.workshop_item_status(first_item,'ready') <> 'working' then raise exception 'booking became ready prematurely'; end if;
+  if jsonb_array_length(public.workshop_queue('workshop-test@example.org','ready')->'bookings') <> 0 then
+    raise exception 'partially finished booking appeared ready for pickup';
+  end if;
   if public.workshop_item_status(second_item,'ready') <> 'ready' then raise exception 'booking did not become ready'; end if;
+  if jsonb_array_length(public.workshop_queue('workshop-test@example.org','ready')->'bookings') <> 1
+    or (public.workshop_overview()->>'ready_pickups')::integer <> 1 then
+    raise exception 'ready booking missing from pickup queue';
+  end if;
   begin
     perform public.workshop_customer_pickup(booking,grant_nonce,time_a + interval '1 day');
     raise exception 'blocked pickup accepted';

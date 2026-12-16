@@ -5,6 +5,15 @@ const queue = document.querySelector('#bench-list');
 const search = document.querySelector('#bench-search');
 const feedback = document.querySelector('#bench-message');
 const overview = document.querySelector('#workshop-overview');
+const planningWork = document.querySelector('#planning-work');
+const stageLinks = [...document.querySelectorAll('.workshop-stages a')];
+let refreshId = 0;
+
+function stage() {
+  const match = stageLinks.find(link => link.hash === location.hash);
+  for (const link of stageLinks) link.setAttribute('aria-current', String(link === (match || stageLinks[0])));
+  return match?.dataset.stage || 'all';
+}
 
 function element(tag, value) {
   const node = document.createElement(tag);
@@ -143,14 +152,23 @@ function renderBooking(booking, suggestions) {
     const row = document.createElement('div');
     row.className = 'workshop-item';
     row.append(element('h4', 'Label ' + item.label + ' · ' + (item.type === 'ski' ? 'Paar ski’s' : 'Snowboard')));
-    row.append(element('p', [bookingStatusLabels[item.status], item.brand, item.color, item.notes].filter(Boolean).join(' · ')));
+    const badge = element('span', bookingStatusLabels[item.status]);
+    badge.className = 'workshop-badge';
+    badge.dataset.status = item.status;
+    row.append(badge);
+    const metadata = [item.brand, item.color, item.notes].filter(Boolean);
+    if (metadata.length) row.append(element('p', metadata.join(' · ')));
     const actions = document.createElement('div');
     actions.className = 'workshop-actions';
     for (const state of nextStates[item.status]) {
-      actions.append(button(bookingStatusLabels[state], async () => {
+      const action = button(bookingStatusLabels[state], async () => {
         await request(api, { area: 'workbench', action: 'item-status', id: item.id, status: state });
         await refresh();
-      }));
+        feedback.textContent = 'Label ' + item.label + ' · ' + bookingStatusLabels[state];
+      });
+      action.className = 'workshop-status-action';
+      action.dataset.status = state;
+      actions.append(action);
     }
     row.append(actions);
     body.append(row);
@@ -180,12 +198,53 @@ function agenda(title, items) {
   return section;
 }
 
+function statusLink(title, count, hash, status, unit) {
+  const link = element('a');
+  link.href = hash;
+  link.className = 'workshop-flow-link';
+  link.dataset.status = status;
+  link.addEventListener('click', () => search.reset());
+  const total = element('span', count + ' ' + unit);
+  total.className = 'workshop-badge';
+  link.append(element('strong', title), total);
+  return link;
+}
+
+function renderPlanning(bookings) {
+  planningWork.replaceChildren(element('h3', 'Binnengebracht'));
+  if (!bookings.length) {
+    planningWork.append(element('p', 'Geen onderhoud te plannen.'));
+    return;
+  }
+  for (const booking of bookings) {
+    const link = element('a');
+    link.className = 'workshop-flow-link';
+    link.href = '#werkvoorraad';
+    const title = element('span', 'SM-' + booking.reference_number + ' · ' + booking.name);
+    const badge = element('span', booking.status === 'received' ? 'Te starten' : 'In onderhoud');
+    badge.className = 'workshop-badge';
+    badge.dataset.status = booking.status;
+    link.append(title, badge);
+    link.addEventListener('click', () => {
+      search.elements.q.value = 'SM-' + booking.reference_number;
+    });
+    planningWork.append(link);
+  }
+  const link = element('a', 'Volledige werkvoorraad →');
+  link.className = 'workshop-back';
+  link.href = '#werkvoorraad';
+  link.addEventListener('click', () => { search.reset(); });
+  planningWork.append(link);
+}
+
 async function refresh() {
+  const current = ++refreshId;
+  const viewStage = stage();
   const [data, stats] = await Promise.all([
-    request(api, { action: 'search-queue', q: search.elements.q.value }),
+    request(api, { action: 'search-queue', q: search.elements.q.value, stage: viewStage }),
     request(api + '?overview'),
   ]);
-  if (document.querySelector('#workshop-admin').hidden) return;
+  if (current !== refreshId || document.querySelector('#workshop-admin').hidden) return;
   const expanded = new Set(Array.from(queue.querySelectorAll('details[data-booking][open]'), item => item.dataset.booking));
   const bookings = data.bookings.map(booking => {
     const item = renderBooking(booking, data.labels);
@@ -193,11 +252,22 @@ async function refresh() {
     return item;
   });
   queue.replaceChildren(...(bookings.length ? bookings : [element('p', 'Geen open reservaties gevonden.')]));
-  document.querySelector('#bench-count').textContent = data.unfinished + ' stuks · ' + data.unfinished * 30 + ' min';
+  const statusCounts = { received: stats.received, working: stats.working, ready: stats.ready_pickups };
+  const total = statusCounts[viewStage] ?? data.unfinished;
+  document.querySelector('#bench-count').textContent = viewStage === 'ready'
+    ? total + ' reservatie(s)'
+    : total + ' stuks' + (viewStage === 'all' ? ' · ' + total * 30 + ' min open werk' : '');
   document.querySelector('[data-workshop-stat="queue"]').textContent = data.unfinished;
-  document.querySelector('[data-workshop-stat="drop"]').textContent = stats.drop.length;
+  document.querySelector('[data-workshop-stat="planned"]').textContent = stats.planned;
   document.querySelector('[data-workshop-stat="capacity"]').textContent = (stats.week.available - stats.week.used) / 2;
-  overview.replaceChildren(agenda('Afleveringen vandaag', stats.drop), agenda('Afhalingen vandaag', stats.pickup));
+  overview.replaceChildren(
+    agenda('Afleveringen vandaag', stats.drop),
+    agenda('Afhalingen vandaag', stats.pickup),
+    statusLink('Te starten', stats.received, '#te-starten', 'received', 'stuks'),
+    statusLink('In onderhoud', stats.working, '#in-onderhoud', 'working', 'stuks'),
+    statusLink('Klaar en nog af te halen', stats.ready_pickups, '#klaar-voor-afhaling', 'ready', 'reservatie(s)'),
+  );
+  renderPlanning(stats.next_work);
   if (stats.week.late.length) {
     const warning = element('a', stats.week.late.length + ' reservatie(s) met risico op vertraging');
     warning.href = '#planning';
@@ -209,12 +279,19 @@ async function refresh() {
 search.onsubmit = event => { event.preventDefault(); void run(refresh); };
 document.addEventListener('workshop:signed-in', () => { void run(refresh); });
 document.addEventListener('workshop:view', event => {
-  if (event.detail === 'overzicht' || event.detail === 'werkvoorraad') void run(refresh);
+  if (['overzicht', 'werkvoorraad', 'planning'].includes(event.detail)) void run(refresh);
 });
 
+document.querySelector('.workshop-tile[href="#werkvoorraad"]').addEventListener('click', () => search.reset());
+for (const link of stageLinks) link.addEventListener('click', () => {
+  search.reset();
+  if (link.hash === location.hash) void run(refresh);
+});
 document.addEventListener('workshop:signed-out', () => {
+  refreshId++;
   queue.replaceChildren();
   overview.replaceChildren();
+  planningWork.replaceChildren();
   search.reset();
   feedback.textContent = '';
   document.querySelector('#bench-count').textContent = '';

@@ -8,7 +8,7 @@ import '../../styles/workshop-admin.css';
 
 const tiles = [
   { href: '#werkvoorraad', title: 'Werkvoorraad', stat: 'queue', label: 'stukken te doen', symbol: 'work' },
-  { href: '#reservaties', title: 'Reservaties', stat: 'drop', label: 'afleveringen vandaag', symbol: 'booking' },
+  { href: '#reservaties', title: 'Reservaties', stat: 'planned', label: 'te ontvangen', symbol: 'booking' },
   { href: '#planning', title: 'Planning', stat: 'capacity', label: 'uur vrij deze week', symbol: 'calendar' },
   { href: '#instellingen', title: 'Instellingen', symbol: 'settings' },
 ];
@@ -68,11 +68,11 @@ const tiles = [
             <button type="submit">Zoek</button>
           </div>
           <details class="workshop-filter">
-            <summary>Statusfilter</summary>
+            <summary>Status <span id="booking-filter-label" class="workshop-badge">Te ontvangen</span></summary>
             <label>Status
               <select name="status">
-                <option value="active">Actief</option><option value="history">Historisch</option><option value="">Alle reservaties</option>
-                <option value="planned">Gepland</option><option value="received">Ontvangen</option><option value="working">In onderhoud</option>
+                <option value="planned" selected>Te ontvangen</option><option value="active">Alle actieve</option><option value="history">Historisch</option>
+                <option value="">Alle reservaties</option><option value="received">Ontvangen</option><option value="working">In onderhoud</option>
                 <option value="ready">Klaar</option><option value="collected">Afgehaald</option><option value="cancelled">Geannuleerd</option>
               </select>
             </label>

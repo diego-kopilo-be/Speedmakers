@@ -232,3 +232,87 @@
 .workshop-optional-fields > summary::before { content: '+'; margin-right: .4rem; }
 .workshop-optional-fields[open] > summary::before { content: '−'; }
 .workshop-optional-fields > label { margin-bottom: .45rem; }
+
+.workshop-admin-shell { --status-received: #e1eef8; --status-working: #fff0d6; --status-ready: #d7f0e2; }
+.workshop-admin-shell :is(.workshop-status-action, .workshop-badge, .workshop-stages a)[data-status=received],
+.workshop-flow-link[data-status=received] .workshop-badge { background: var(--status-received); color: #204f71; }
+.workshop-admin-shell :is(.workshop-status-action, .workshop-badge, .workshop-stages a)[data-status=working],
+.workshop-flow-link[data-status=working] .workshop-badge { background: var(--status-working); color: #6f4400; }
+.workshop-admin-shell :is(.workshop-status-action, .workshop-badge, .workshop-stages a)[data-status=ready],
+.workshop-flow-link[data-status=ready] .workshop-badge { background: var(--status-ready); color: #16482d; }
+.workshop-admin-shell :is(.workshop-status-action, .workshop-badge)[data-status=collected] { background: #e9ecef; color: #344852; }
+.workshop-badge[data-status=cancelled] { background: #fae4e6; color: #842e38; }
+
+.workshop-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-bottom: .65rem;
+}
+
+.workshop-stages a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  border: 1px solid var(--line);
+  padding: .3rem .6rem;
+  border-radius: .55rem;
+  font-size: .82rem;
+}
+.workshop-stages a[aria-current=true] { border-color: currentColor; text-decoration: underline; }
+
+.workshop-flow-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 46px;
+  gap: .45rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  margin-block: .4rem;
+  padding: .45rem .7rem;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.workshop-flow-link:hover { border-color: var(--teal); }
+.workshop-week-heading { margin-top: .9rem; }
+.workshop-item > .workshop-badge { display: inline-block; margin-block: .2rem; }
+#booking-filter-label { margin-left: .35rem; }
+
+.workshop-admin-shell { --status-cancelled: #fae4e6; }
+.workshop-calendar-days, .workshop-calendar-periods, .workshop-calendar-slots {
+  display: grid;
+  gap: .38rem;
+}
+.workshop-calendar-days { grid-template-columns: repeat(7, minmax(0, 1fr)); margin-block: .7rem; }
+.workshop-calendar-periods, .workshop-calendar-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: .55rem; }
+.workshop-calendar-days button, .workshop-calendar-periods button, .workshop-calendar-slots button {
+  min-width: 0;
+  padding-inline: .12rem;
+  font-size: .79rem;
+  font-variant-numeric: tabular-nums;
+}
+.workshop-calendar-days button { min-height: 53px; line-height: 1.15; }
+.workshop-calendar-days button small { display: block; font-size: .68rem; margin-top: .2rem; }
+.workshop-calendar-days .workshop-calendar-marked { background: var(--day-type); }
+.workshop-calendar :is(button[aria-pressed=true]:not(#planning-absence)) {
+  background: #d7f0e2;
+  color: #16482d;
+  border-color: #20734a;
+}
+.workshop-calendar-days button[aria-pressed=true] {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+#planning-absence[aria-pressed=true] { background: var(--status-cancelled); color: #842e38; border-color: #842e38; }
+#planning-absent-note { margin-top: .35rem; }
+#planning-absence-conflicts { color: #842e38; padding-left: 1.2rem; margin-block: .45rem; }
+.workshop-calendar-slots button[aria-pressed=true]::before { content: '✓ '; }
+.workshop-calendar-slots button:disabled { cursor: default; }
+.workshop-calendar-periods button { min-height: 44px; }
+
+@media (max-width: 23rem) {
+  .workshop-calendar-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

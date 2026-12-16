@@ -52,7 +52,7 @@ export default async function handler(req, res) {
       return res.status(200).json(await bookingHistory(config, params));
     }
     if (input.action === 'search-queue') {
-      return res.status(200).json(await readQueue(input.q, config));
+      return res.status(200).json(await readQueue(input.q, config, input.stage));
     }
     if (input.area === 'communications') {
       if (!uuidPattern.test(input.id) || !['retry', 'revoke', 'anonymize'].includes(input.action)) {

@@ -6,9 +6,10 @@ export function readOverview(config) {
   return rpc('workshop_overview', {}, config);
 }
 
-export function readQueue(query, config) {
+export function readQueue(query, config, stage = 'all') {
   if (typeof query !== 'string' || query.length > 254) throw new WorkshopError(422, 'Zoek op naam, reservatienummer of materiaallabel.');
-  return rpc('workshop_queue', { p_query: query.trim() }, config);
+  if (!['all', 'received', 'working', 'ready'].includes(stage)) throw new WorkshopError(422, 'Kies een geldige werkplaatsstatus.');
+  return rpc('workshop_queue', { p_query: query.trim(), p_stage: stage }, config);
 }
 
 function optionalText(value, length) {

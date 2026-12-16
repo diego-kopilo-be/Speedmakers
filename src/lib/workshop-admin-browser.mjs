@@ -18,8 +18,10 @@ const back = document.querySelector('#workshop-back');
 const views = [...panel.querySelectorAll('[data-workshop-view]')];
 
 function showView(focus = false, notify = false) {
+  const stage = [...panel.querySelectorAll('.workshop-stages a')].some(link => link.hash === location.hash);
   const view = views.find(section => '#' + section.id === location.hash) ||
-    (location.hash === '#verzendingen' ? document.querySelector('#instellingen') : views[0]);
+    (stage ? document.querySelector('#werkvoorraad') :
+      location.hash === '#verzendingen' ? document.querySelector('#instellingen') : views[0]);
   for (const section of views) section.hidden = section !== view;
   back.hidden = view.id === 'overzicht';
   if (location.hash === '#verzendingen') document.querySelector('#verzendingen').open = true;
@@ -258,7 +260,10 @@ document.querySelector('#admin-booking-reset').addEventListener('click', () => {
   editor.open = false;
   document.querySelector('#booking-new').focus();
 });
-search.elements.status.addEventListener('change', () => search.requestSubmit());
+search.elements.status.addEventListener('change', () => {
+  document.querySelector('#booking-filter-label').textContent = search.elements.status.selectedOptions[0].textContent;
+  search.requestSubmit();
+});
 search.addEventListener('submit', event => {
   event.preventDefault();
   page = 1;

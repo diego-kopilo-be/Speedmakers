@@ -1,5 +1,5 @@
 import { slots, validateBooking } from './workshop.mjs';
-import { rpc, supabase, WorkshopError } from './workshop-server.mjs';
+import { rpc, WorkshopError } from './workshop-server.mjs';
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const requestPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -44,10 +44,9 @@ export async function availableSlots(date, config, now = new Date()) {
   const candidates = slots(date).map(slot => ({ slot, time: brusselsTime(date, slot.start) }))
     .filter(({ time }) => time > now);
   if (!candidates.length) return [];
-  const query = new URLSearchParams({ select: 'start_at', start_at: 'in.(' + candidates.map(
-    ({ time }) => time.toISOString()
-  ).join(',') + ')' });
-  const rows = await supabase('/rest/v1/blocked_slots?' + query, config);
-  const blocked = new Set(rows.map(({ start_at }) => Date.parse(start_at)));
+  const rows = await rpc('workshop_handover_blocks', {
+    p_date: date, p_slots: candidates.map(({ time }) => time.toISOString()),
+  }, config);
+  const blocked = new Set(rows.map(time => Date.parse(time)));
   return candidates.filter(({ time }) => !blocked.has(+time)).map(({ slot }) => slot);
 }

@@ -17,6 +17,14 @@ export function changePlanning(input, config) {
   const { action, date, start, end, id, priority } = input;
   const validDay = slots(date).length > 0;
   let fields;
+  if (action === 'calendar-slot' || action === 'calendar-absence') {
+    const isSlot = action === 'calendar-slot';
+    const slot = isSlot && validDay && /^([01]\d|2[0-3]):(00|30)$/.test(start) ? brusselsTime(date, start) : null;
+    if (!validDay || typeof input.enabled !== 'boolean' || (isSlot && !slot)) {
+      throw new WorkshopError(422, 'Kies een geldige datum en een halfuur.');
+    }
+    return rpc('workshop_set_calendar', { p_date: date, p_slot: slot, p_enabled: input.enabled }, config);
+  }
   if (action === 'week-template') {
     const monday = mondayOf(date);
     const weekendHours = input.pattern === 'exceptional' ? 5 : 4;

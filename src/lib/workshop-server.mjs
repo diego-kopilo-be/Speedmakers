@@ -10,6 +10,7 @@ export class WorkshopError extends Error {
 const messages = {
   slot_unavailable: 'Dit tijdslot is niet meer beschikbaar. Kies een ander moment.',
   request_conflict: 'Deze aanvraag is al verwerkt. Start een nieuwe reservatie om verder te gaan.',
+  day_absent: 'Hef de afwezigheid van deze dag op om de werkblokken te wijzigen.',
   invalid_session: 'Kies geldige onderhoudsuren in blokken van 30 minuten.',
   overlapping_session: 'Dit onderhoudsmoment overlapt met een bestaande sessie.',
   duplicate_label: 'Dit materiaallabel is al actief. Kies een vrij label.',
