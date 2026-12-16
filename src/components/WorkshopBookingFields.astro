@@ -2,8 +2,9 @@
 const { admin = false } = Astro.props;
 ---
 <label>Naam<input name="name" required maxlength="120" autocomplete="name" /></label>
-<label>E-mailadres<input name="email" type="email" maxlength="254" required autocomplete="email" /></label>
-<label>Gsm-nummer<input name="phone" type="tel" maxlength="40" required autocomplete="tel" /></label>
+<p>Vul minstens één contactgegeven in: je e-mailadres of je gsm-nummer.</p>
+<label>E-mailadres<input name="email" type="email" maxlength="254" autocomplete="email" /></label>
+<label>Gsm-nummer<input name="phone" type="tel" maxlength="40" autocomplete="tel" /></label>
 {!admin && <label>Adres (optioneel)<input name="address" maxlength="300" autocomplete="street-address" /></label>}
 <div class="workshop-grid">
   <label>Paar ski’s<input name="skis" type="number" min="0" max="100" value="0" required /></label>

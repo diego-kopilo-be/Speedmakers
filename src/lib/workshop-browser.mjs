@@ -24,6 +24,9 @@ export async function request(url, body, signal) {
 
 export function reservationInput(form, requestId) {
   const values = Object.fromEntries(new FormData(form));
+  if (!values.email.trim() && !values.phone.trim()) {
+    throw new Error('Vul je e-mailadres of gsm-nummer in.');
+  }
   return { ...values, skis: Number(values.skis), snowboards: Number(values.snowboards), requestId };
 }
 
