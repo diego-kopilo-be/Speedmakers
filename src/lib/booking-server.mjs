@@ -41,12 +41,11 @@ export async function saveBooking(input, config, scope = null) {
 }
 
 export async function availableSlots(date, config, now = new Date()) {
-  const candidates = slots(date).map(slot => ({ slot, time: brusselsTime(date, slot.start) }))
-    .filter(({ time }) => time > now);
-  if (!candidates.length) return [];
-  const rows = await rpc('workshop_handover_blocks', {
-    p_date: date, p_slots: candidates.map(({ time }) => time.toISOString()),
-  }, config);
-  const blocked = new Set(rows.map(time => Date.parse(time)));
-  return candidates.filter(({ time }) => !blocked.has(+time)).map(({ slot }) => slot);
+  if (!slots(date).length) return [];
+  const times = await rpc('workshop_handover_times', { p_day: date }, config);
+  const duration = 30 * 60 * 1000;
+  return times.map(time => Date.parse(time)).filter(time => time > +now).map(time => ({
+    start: localTime.format(time).slice(11, 16),
+    end: localTime.format(time + duration).slice(11, 16),
+  }));
 }

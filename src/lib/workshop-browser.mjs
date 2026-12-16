@@ -1,5 +1,3 @@
-import { slots } from './workshop.mjs';
-
 export const bookingStatusLabels = {
   planned: 'Gepland', received: 'Ontvangen', working: 'In onderhoud',
   ready: 'Klaar', collected: 'Afgehaald', cancelled: 'Geannuleerd',
@@ -42,18 +40,16 @@ export function bindDropSlots(form, { publicForm = false, onError = () => {} } =
     select.replaceChildren(new Option(date ? 'Kies een tijdslot' : 'Kies eerst een datum', ''));
     due.min = date;
     if (!date) return;
-    if (!publicForm) {
-      select.append(...slots(date).map(slot => new Option(slot.start + ' – ' + slot.end, slot.start)));
-      select.value = selected;
-      return;
-    }
+    if (selected) select.append(new Option(selected + ' (huidig)', selected, true, true));
     const controller = new AbortController();
     active = controller;
     try {
       const result = await request('/api/workshop-booking?date=' + encodeURIComponent(date), undefined, controller.signal);
       if (controller.signal.aborted) return;
-      if (!result.slots.length) throw new Error('Geen beschikbare aflevertijdsloten. Kies een andere datum.');
-      select.append(...result.slots.map(slot => new Option(slot.start + ' – ' + slot.end, slot.start)));
+      if (!result.slots.length && !selected) throw new Error('Geen beschikbare aflevertijdsloten. Kies een andere datum.');
+      select.replaceChildren(new Option('Kies een tijdslot', ''), ...result.slots.map(slot => new Option(slot.start + ' – ' + slot.end, slot.start)));
+      if (selected && !result.slots.some(slot => slot.start === selected)) select.append(new Option(selected + ' (huidig)', selected));
+      select.value = selected;
     } catch (error) {
       if (!controller.signal.aborted) onError(error.message);
     }

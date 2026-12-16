@@ -1,12 +1,9 @@
-import { slots } from './workshop.mjs';
 import { dateFormatter, displayDateTime, request, timeFormatter } from './workshop-browser.mjs';
 
 const api = '/api/workshop-admin';
-const halfHour = 30 * 60 * 1000;
 const selector = document.querySelector('#workshop-week');
-const blockForm = document.querySelector('#planning-block-form');
+const sessionForm = document.querySelector('#planning-session-form');
 const feedback = document.querySelector('#planning-message');
-const blockFeedback = document.querySelector('#planning-block-message');
 const range = document.querySelector('#planning-range');
 const days = document.querySelector('#planning-days');
 const calendar = document.querySelector('#planning-calendar');
@@ -61,15 +58,8 @@ function calendarButton(text, action) {
   return result;
 }
 
-function blockMap(sessions) {
-  const map = new Map();
-  for (const session of sessions) {
-    for (let at = Date.parse(session.start_at); at + halfHour <= Date.parse(session.end_at); at += halfHour) {
-      const date = dateFormatter.format(at);
-      if (!map.has(date)) map.set(date, new Set());
-      map.get(date).add(timeFormatter.format(at));
-    }
-  }
+function blockMap(handover) {
+  const map = new Map(Object.entries(handover).map(([date, times]) => [date, new Set(times)]));
   for (const [key, active] of pending) {
     const [date, time] = key.split('/');
     if (!time) continue;
@@ -90,7 +80,7 @@ function renderCalendar() {
     if (active) absences.add(key);
     else absences.delete(key);
   }
-  const map = blockMap(known ? weekData.data.sessions : []);
+  const map = blockMap(known ? weekData.data.handover ?? {} : {});
   const focusedTime = document.activeElement?.dataset.start;
   const focusedDay = document.activeElement?.dataset.day;
 
@@ -104,6 +94,7 @@ function renderCalendar() {
     const button = calendarButton(label, () => {
       selectedDay = key;
       selector.elements.week.value = key;
+      sessionForm.elements.date.value = key;
       renderCalendar();
     });
     button.style.setProperty('--day-type', unavailable ? 'var(--status-cancelled)' : 'var(--status-received)');
@@ -113,7 +104,7 @@ function renderCalendar() {
     if (unavailable || count) {
       button.classList.add('workshop-calendar-marked');
       const detail = document.createElement('small');
-      detail.textContent = unavailable ? 'Afwezig' : (count / 2).toLocaleString('nl-BE') + ' u';
+      detail.textContent = unavailable ? 'Afwezig' : count + (count === 1 ? ' slot' : ' slots');
       button.append(detail);
     }
     return button;
@@ -131,7 +122,7 @@ function renderCalendar() {
   document.querySelector('#planning-absent-note').hidden = !absent;
   const conflicts = (weekData.data.absence_conflicts || []).filter(booking => booking.date === selectedDay);
   const conflictList = document.querySelector('#planning-absence-conflicts');
-  conflictList.hidden = !absent || !conflicts.length;
+  conflictList.hidden = !conflicts.length;
   conflictList.replaceChildren(...conflicts.map(booking => item(
     'Afspraak te verplaatsen: SM-' + booking.reference + (booking.kind === 'drop' ? ' · afleveren' : ' · afhalen')
   )));
@@ -158,15 +149,29 @@ async function showWeek() {
   if (current !== requestId || document.querySelector('#workshop-admin').hidden) return;
   weekData = { start: first, data };
   document.querySelector('#planning-summary').textContent =
-    data.total + ' blokken · ' + data.used / 2 + ' u gepland · ' + (data.available - data.used) / 2 + ' u vrij';
+    data.total + ' stuks capaciteit · ' + data.used + ' ingepland · ' + (data.available - data.used) + ' vrij';
   document.querySelector('#planning-late').replaceChildren(...data.late.map(entry =>
     item('Risico op vertraging · SM-' + entry.reference + ' · ' + entry.due.split('-').reverse().join('/'))
   ));
-  const blocked = document.querySelector('#planning-blocks');
-  blocked.replaceChildren(...(data.blocked.length ? data.blocked.map(time =>
-    item(displayDateTime.format(new Date(time)))
-  ) : [item('Geen tijdsloten geblokkeerd in deze week.')]));
-  document.querySelector('#planning-block-count').textContent = data.blocked.length;
+  const work = (data.forecast || []).map(entry => item(
+    'SM-' + entry.reference + (entry.priority ? ' · Voorrang' : '') +
+    ' · Gewenst ' + entry.due.split('-').reverse().join('/') +
+    (entry.completed ? ' · Klaar rond ' + displayDateTime.format(new Date(entry.completed)) :
+      ' · ' + entry.remaining + ' nog in te plannen')
+  ));
+  document.querySelector('#planning-forecast').replaceChildren(...(work.length ? work : [item('Geen openstaand werk in deze periode.')]));
+  const sessions = (data.sessions || []).map(session => {
+    const row = item(displayDateTime.format(new Date(session.start_at)) + ' – ' + timeFormatter.format(new Date(session.end_at)));
+    const remove = calendarButton('Verwijder', () => void run(async () => {
+      if (!confirm('Deze onderhoudsuren verwijderen?')) return;
+      await request(api, { area: 'planning', action: 'session-delete', id: session.id });
+      await showWeek();
+    }));
+    remove.className = 'secondary';
+    row.append(' ', remove);
+    return row;
+  });
+  document.querySelector('#planning-sessions').replaceChildren(...(sessions.length ? sessions : [item('Geen werkuren ingesteld voor deze week.')]));
   renderCalendar();
 }
 
@@ -200,6 +205,7 @@ async function saveCalendar(date, time, enabled) {
 function chooseDay(date) {
   selectedDay = date;
   selector.elements.week.value = date;
+  sessionForm.elements.date.value = date;
   void run(showWeek);
 }
 
@@ -219,22 +225,17 @@ for (const button of periodButtons) {
 }
 absenceButton.onclick = () => void saveCalendar(selectedDay, null, absenceButton.getAttribute('aria-pressed') !== 'true');
 
-blockForm.elements.date.onchange = event => {
-  const choices = slots(event.currentTarget.value);
-  blockForm.elements.start.replaceChildren(new Option('Kies een tijdslot', ''),
-    ...choices.map(slot => new Option(slot.start + ' – ' + slot.end, slot.start)));
-};
-blockForm.onsubmit = event => {
+sessionForm.elements.date.value = selectedDay;
+sessionForm.onsubmit = event => {
   event.preventDefault();
   void run(async () => {
-    const values = Object.fromEntries(new FormData(blockForm));
-    await request(api, { ...values, area: 'planning', action: 'slot-' + event.submitter.value });
+    const values = Object.fromEntries(new FormData(sessionForm));
+    await request(api, { ...values, area: 'planning', action: 'session-add' });
     selectedDay = values.date;
     selector.elements.week.value = selectedDay;
     await showWeek();
-    blockForm.closest('details').open = false;
-    blockFeedback.textContent = 'Tijdslot bijgewerkt.';
-  }, blockFeedback);
+    feedback.textContent = 'Onderhoudsuren opgeslagen.';
+  });
 };
 document.querySelector('#planning-template').onsubmit = event => {
   event.preventDefault();
@@ -253,5 +254,6 @@ document.addEventListener('workshop:signed-out', () => {
   pending.clear();
   document.querySelector('#planning-absence-conflicts').replaceChildren();
   document.querySelector('#planning-late').replaceChildren();
-  document.querySelector('#planning-blocks').replaceChildren();
+  document.querySelector('#planning-sessions').replaceChildren();
+  document.querySelector('#planning-forecast').replaceChildren();
 });

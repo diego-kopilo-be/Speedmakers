@@ -33,15 +33,16 @@ test('network retries preserve the request ID sent to the database', async () =>
 });
 test('availability excludes the blocked and elapsed handover slots', async () => {
   const fetcher = async (url, options) => {
-    assert.match(url, /workshop_handover_blocks$/);
+    assert.match(url, /workshop_handover_times$/);
     assert.equal(JSON.parse(options.body).p_date, input.dropDate);
-    return Response.json(['2027-01-08T18:00:00+00:00']);
+    return Response.json(['2027-01-08T17:00:00+00:00', '2027-01-08T17:30:00+00:00',
+      '2027-01-08T18:30:00+00:00', '2027-01-08T19:00:00+00:00']);
   };
   const result = await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T17:29Z'));
   assert.deepEqual(result.map(slot => slot.start), ['18:30', '19:30', '20:00']);
 });
 test('an absent day has no handover slots', async () => {
-  const fetcher = async (url, options) => Response.json(JSON.parse(options.body).p_slots);
+  const fetcher = async () => Response.json([]);
   const result = await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T17:00Z'));
   assert.deepEqual(result, []);
 });

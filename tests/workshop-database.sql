@@ -54,6 +54,18 @@ begin
   perform public.workshop_set_calendar(week,null,false);
   perform public.workshop_check_slot(time_a);
   if (public.workshop_week(week)->>'total')::integer <> 22 then raise exception 'ending absence did not restore capacity'; end if;
+  perform public.workshop_set_handover(week+2,time '10:00',true);
+  perform public.workshop_check_slot(((week+2)+time '10:00') at time zone 'Europe/Brussels');
+  if (public.workshop_week(week)->>'total')::integer <> 22
+    or not (public.workshop_week(week)->'handover'->(week+2)::text ? '10:00') then
+    raise exception 'handover toggle did not remain separate from work capacity';
+  end if;
+  perform public.workshop_set_handover(week+2,time '10:00',false);
+  begin
+    perform public.workshop_check_slot(((week+2)+time '10:00') at time zone 'Europe/Brussels');
+    raise exception 'removed handover slot still bookable';
+  exception when sqlstate 'PT422' then null;
+  end;
   generated := public.workshop_create_booking(data || '{"skis":22}',gen_random_uuid(),'test');
   if not (generated ? 'warning') then raise exception 'capacity reused'; end if;
   select id into another from public.bookings where reference_number=(generated->>'reference')::bigint;

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
-import { brusselsTime } from '../src/lib/booking-server.mjs';
 
 const url = 'http://127.0.0.1:4321';
 const server = spawn(process.execPath, ['node_modules/astro/astro.js', 'preview', '--host', '127.0.0.1'], { stdio: 'inherit' });
@@ -67,7 +66,7 @@ try {
   const readyBooking = { ...booking, id: 'existing-ready', reference_number: '41', name: 'Klant klaar voor afhaling', status: 'ready',
     items: [{ id: 'ready-1', label: '91', type: 'ski', status: 'ready' }] };
   const allBookings = [booking, readyBooking];
-  const week = { available: 2, used: 1, total: 2, sessions: [], blocked: [], late: [], absences: [], absence_conflicts: [] };
+  const week = { available: 2, used: 1, total: 2, sessions: [], blocked: [], late: [], absences: [], absence_conflicts: [], handover: {} };
   await page.route('**/api/workshop-admin**', async route => {
     const req = route.request();
     if (req.method() === 'POST') {
@@ -88,9 +87,9 @@ try {
         return route.fulfill({ json: { bookings: list, labels: ['1', '2'], unfinished: booking.items.filter(item => item.status !== 'ready').length } });
       }
       if (data.action === 'calendar-slot') {
-        const start_at = brusselsTime(data.date, data.start).toISOString();
-        week.sessions = week.sessions.filter(session => session.start_at !== start_at);
-        if (data.enabled) week.sessions.push({ start_at, end_at: new Date(Date.parse(start_at) + 1800000).toISOString() });
+        const day = (week.handover[data.date] || []).filter(time => time !== data.start);
+        if (data.enabled) day.push(data.start);
+        week.handover[data.date] = day;
         return route.fulfill({ json: { saved: true } });
       }
       if (data.action === 'calendar-absence') {
@@ -135,13 +134,14 @@ try {
   assert.equal(await tiles.getByRole('link').count(), 4);
   await tiles.getByRole('link', { name: 'Instellingen' }).click();
   await page.getByRole('heading', { name: 'Instellingen' }).waitFor();
-  assert.equal(await page.locator('#planning-block-form').isVisible(), false);
-  await page.getByText('Aflever- of afhaalslot blokkeren', { exact: true }).click();
-  assert.equal(await page.locator('#planning-block-form').isVisible(), true);
+  assert.equal(await page.locator('#outbox-refresh').isVisible(), false);
+  await page.getByText('E-mailverzendingen', { exact: true }).click();
+  assert.equal(await page.locator('#outbox-refresh').isVisible(), true);
   await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Planning' }).click();
   await page.getByRole('heading', { name: 'Planning', exact: true }).waitFor();
   await page.locator('#planning-calendar').waitFor();
+  const capacity = await page.locator('#planning-summary').textContent();
   const halfHour = page.getByRole('button', { name: '18:30', exact: true });
   await halfHour.click();
   await page.waitForFunction(() => {
@@ -153,6 +153,7 @@ try {
     const button = document.querySelector('[data-start="18:30"]');
     return button?.getAttribute('aria-pressed') === 'false' && !button.disabled;
   });
+  assert.equal(await page.locator('#planning-summary').textContent(), capacity);
   await page.getByRole('button', { name: 'Afwezig', exact: true }).click();
   await page.getByText('Afwezig. Geen onderhoud, afleveringen of afhalingen.').waitFor();
   assert.equal(await halfHour.isDisabled(), true);

@@ -23,7 +23,8 @@ export function changePlanning(input, config) {
     if (!validDay || typeof input.enabled !== 'boolean' || (isSlot && !slot)) {
       throw new WorkshopError(422, 'Kies een geldige datum en een halfuur.');
     }
-    return rpc('workshop_set_calendar', { p_date: date, p_slot: slot, p_enabled: input.enabled }, config);
+    if (isSlot) return rpc('workshop_set_handover', { p_day: date, p_start: start, p_enabled: input.enabled }, config);
+    return rpc('workshop_set_calendar', { p_date: date, p_slot: null, p_enabled: input.enabled }, config);
   }
   if (action === 'week-template') {
     const monday = mondayOf(date);
