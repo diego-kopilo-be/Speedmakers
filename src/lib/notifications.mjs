@@ -8,6 +8,15 @@ const calendarDate = date => date.split('-').reverse().join('/');
 const lines = (...items) => items.join('\n');
 
 export function notification(kind, booking, statusUrl) {
+  if (kind === 'admin_booked') return {
+    subject: 'Nieuwe webreservatie SM-' + booking.reference + ' bij Speedmakers',
+    text: lines('Er is een nieuwe reservatie via de Speedmakers-website.', '',
+      'Reservatie SM-' + booking.reference,
+      'Afleveren: ' + dateTime.format(new Date(booking.drop)),
+      'Materiaal: ' + booking.skis + ' paar ski’s en ' + booking.snowboards + ' snowboard(s)',
+      'Gewenste afhaaldatum: ' + calendarDate(booking.due), '',
+      'Open de werkplaats voor de reservatiegegevens.', statusUrl),
+  };
   const opening = lines('Dag ' + booking.name + ',', '', 'Reservatie SM-' + booking.reference);
   const footer = lines('', statusUrl, '', 'Tot binnenkort!', 'Speedmakers');
   if (kind === 'booked') return {

@@ -168,12 +168,30 @@ begin
     jsonb_build_object('start',time_a + interval '13 days' - interval '8 hours','end',time_a + interval '13 days' - interval '3 hours')
   )));
   if (public.workshop_week(week+7)->>'total')::integer <> 26 then raise exception 'wrong exceptional capacity'; end if;
+  insert into auth.users(id,email,email_confirmed_at)
+  values ('7283595a-c957-4a05-adda-c4df6ba26c96','beheer@example.test',now());
+  insert into public.admin_users(user_id) values ('7283595a-c957-4a05-adda-c4df6ba26c96');
+  key := gen_random_uuid();
+  data := data || jsonb_build_object('email','','drop_at',time_a + interval '7 days','due_date',week+8);
+  generated := public.workshop_create_web_booking(data,key,'web-test');
+  perform public.workshop_create_web_booking(data,key,'web-test');
+  select id into booking from public.bookings where request_id=key;
+  if (select count(*) from public.notifications where booking_id=booking) <> 1
+     or not exists (select 1 from public.notifications where booking_id=booking and kind='admin_booked'
+         and payload->>'email'='beheer@example.test' and not (payload ? 'name')) then
+    raise exception 'expected one administrator notification and no customer mail for a phone-only web booking';
+  end if;
+  if not exists (select 1 from public.workshop_claim_notifications(10) n
+    where n->>'kind'='admin_booked' and (n->>'booking_id')::uuid=booking) then
+    raise exception 'administrator notification was not claimable while booking was planned';
+  end if;
 end $$;
 
 do $$
 begin
   if has_table_privilege('anon','public.bookings','SELECT') or has_table_privilege('authenticated','public.booking_items','SELECT')
     or has_function_privilege('anon','public.workshop_create_booking(jsonb,uuid,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.workshop_create_web_booking(jsonb,uuid,text)','EXECUTE')
     or has_function_privilege('authenticated','public.workshop_overview()','EXECUTE')
     or has_function_privilege('authenticated','public.workshop_set_internal_notes(uuid,text,text)','EXECUTE') then
     raise exception 'A privileged workshop table or procedure is accessible from the browser';

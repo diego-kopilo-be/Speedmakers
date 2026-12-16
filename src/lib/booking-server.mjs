@@ -37,7 +37,8 @@ export function bookingFields(input) {
 
 export async function saveBooking(input, config, scope = null) {
   if (!requestPattern.test(input?.requestId)) throw new WorkshopError(422, 'Ongeldige aanvraag.');
-  const result = await rpc('workshop_create_booking', {
+  const operation = scope === null ? 'workshop_create_booking' : 'workshop_create_web_booking';
+  const result = await rpc(operation, {
     p_booking: bookingFields(input), p_request_id: input.requestId, p_scope: scope,
   }, config);
   if (result.limited) throw new WorkshopError(429, 'Te veel aanvragen. Probeer het later opnieuw.');
