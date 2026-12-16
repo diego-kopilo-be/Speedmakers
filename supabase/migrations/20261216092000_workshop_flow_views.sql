@@ -3,7 +3,7 @@ returns jsonb language sql stable set search_path = '' as $$
   with open_bookings as (
     select b.id, b.reference_number::text, b.name, b.due_date, b.status, b.skis, b.snowboards, b.priority, b.notes,
       coalesce((select jsonb_agg(to_jsonb(i) order by i.label) from public.booking_items i where i.booking_id = b.id
-        and (p_stage in ('all','ready') or i.status = p_stage)), '[]'::jsonb) as items
+        and (i.status <> 'collected') and (p_stage in ('all','ready') or i.status = p_stage)), '[]'::jsonb) as items
     from public.bookings b
     where b.status in ('planned','received','working','ready')
       and (p_stage = 'all'
@@ -15,7 +15,7 @@ returns jsonb language sql stable set search_path = '' as $$
         or strpos(lower(b.email), lower(p_query)) > 0 or strpos(b.phone,p_query) > 0
         or b.reference_number::text = regexp_replace(upper(p_query), '^SM-', '')
         or exists (select 1 from public.booking_items i where i.booking_id = b.id and i.label = upper(p_query)
-          and (p_stage in ('all','ready') or i.status = p_stage)))
+          and (i.status <> 'collected') and (p_stage in ('all','ready') or i.status = p_stage)))
     order by b.priority desc, b.due_date, b.id
     limit 100
   ),

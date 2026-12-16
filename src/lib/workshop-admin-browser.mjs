@@ -97,6 +97,16 @@ function renderBooking(booking) {
   const contact = document.createElement('p');
   contact.textContent = [booking.email, booking.phone, booking.address].filter(Boolean).join(' · ');
   body.append(details, contact);
+  if (booking.collected_items?.length) {
+    const list = document.createElement('ul');
+    list.className = 'workshop-collected-items';
+    for (const material of booking.collected_items) {
+      const entry = document.createElement('li');
+      entry.textContent = 'Label ' + material.label + ' · ' + (material.type === 'ski' ? 'Paar ski’s' : 'Snowboard') + ' · Afgehaald';
+      list.append(entry);
+    }
+    body.append(list);
+  }
   if (booking.notes) {
     const notes = document.createElement('p');
     notes.textContent = booking.notes;

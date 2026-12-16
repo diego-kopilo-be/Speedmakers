@@ -118,7 +118,13 @@ begin
     raise exception 'outbox did not schedule retry';
   end if;
   perform public.workshop_item_status(first_item,'collected');
+  if jsonb_array_length(public.workshop_queue('workshop-test@example.org','ready')->'bookings'->0->'items') <> 1 then
+    raise exception 'collected item still visible in the open queue';
+  end if;
   if public.workshop_item_status(second_item,'collected') <> 'collected' then raise exception 'booking did not become collected'; end if;
+  if jsonb_array_length(public.workshop_search_bookings('SM-' || (mail->'payload'->>'reference'),'history',1)->0->'collected_items') is distinct from 2 then
+    raise exception 'collected items missing from reservation history';
+  end if;
   perform public.workshop_receive(another,'[{"type":"ski","label":"9100001"}]');
   perform public.workshop_manage_planning('week-template', jsonb_build_object('sessions',jsonb_build_array(
     jsonb_build_object('start',time_a + interval '7 days','end',time_a + interval '7 days 3 hours'),

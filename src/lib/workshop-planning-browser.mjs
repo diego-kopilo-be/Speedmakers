@@ -141,6 +141,7 @@ function renderCalendar() {
     const time = clock(start + offset);
     const button = calendarButton(time, () => void saveCalendar(selectedDay, time, !active.has(time)));
     button.dataset.start = time;
+    button.setAttribute('aria-label', time);
     button.className = 'secondary';
     button.setAttribute('aria-pressed', String(active.has(time)));
     button.disabled = absent || pending.has(selectedDay + '/' + time);

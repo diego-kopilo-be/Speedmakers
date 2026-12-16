@@ -76,10 +76,11 @@ try {
       }
       if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
       if (data.action === 'search-bookings') {
-        return route.fulfill({ json: { bookings: allBookings.filter(row => data.status === 'active' || row.status === data.status), hasNext: false } });
+        return route.fulfill({ json: { bookings: allBookings.filter(row => data.status === 'active' || (data.status === 'history' && row.status === 'collected') || row.status === data.status), hasNext: false } });
       }
       if (data.action === 'search-queue') {
-        const list = data.stage === 'all' ? allBookings :
+        const open = allBookings.filter(row => row.status !== 'collected');
+        const list = data.stage === 'all' ? open :
           data.stage === 'ready' ? allBookings.filter(row => row.status === 'ready') :
           allBookings.map(row => ({ ...row, items: row.items.filter(item => item.status === data.stage) })).filter(row => row.items.length);
         return route.fulfill({ json: { bookings: list, labels: ['1', '2'], unfinished: booking.items.filter(item => item.status !== 'ready').length } });
@@ -98,6 +99,7 @@ try {
         assert.equal(data.id, 'item-1');
         booking.items[0].status = data.status;
         booking.status = data.status;
+        if (data.status === 'collected') booking.collected_items = [{ label: '1', type: 'ski' }];
         return route.fulfill({ json: { status: data.status } });
       }
       assert.equal(data.action, 'receive');
@@ -170,7 +172,7 @@ try {
   assert.equal(await page.getByRole('heading', { name: 'Reservaties', exact: true }).isVisible(), false);
   const bench = page.locator('#werkvoorraad');
   await bench.getByText('Mobiele klant', { exact: true }).click();
-  await bench.getByText('Ontvangst registreren', { exact: true }).click();
+  await bench.locator('summary').filter({ hasText: /^Ontvangen$/ }).click();
   await bench.getByText(/paar ski’s.*aanpassen/).click();
   assert.equal(await bench.getByLabel('Merk').first().isVisible(), false);
   await bench.getByLabel('Ontvangen paar ski’s').fill('1');
@@ -183,8 +185,10 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const working = bench.getByRole('button', { name: 'In onderhoud', exact: true });
   assert.equal(await working.getAttribute('data-status'), 'working');
+  assert.equal(await bench.locator('.workshop-item button').count(), 1);
   await working.click();
-  await bench.locator('.workshop-item [data-status="working"]').waitFor();
+  await bench.locator('.workshop-item .workshop-badge[data-status="working"]').waitFor();
+  assert.equal(await bench.locator('.workshop-item button').count(), 1);
   await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Planning' }).click();
   await page.locator('#planning-work').getByRole('link', { name: /SM-42/ }).waitFor();
@@ -192,6 +196,20 @@ try {
   await page.getByRole('link', { name: /Klaar en nog af te halen/ }).click();
   await bench.getByText('Klant klaar voor afhaling', { exact: true }).waitFor();
   assert.equal(await bench.getByText('Mobiele klant', { exact: true }).count(), 0);
+  await bench.getByRole('link', { name: 'In onderhoud', exact: true }).click();
+  await bench.getByText('Mobiele klant', { exact: true }).click();
+  await bench.getByRole('button', { name: 'Klaar', exact: true }).click();
+  await bench.getByText('Geen open reservaties gevonden.').waitFor();
+  await bench.getByRole('link', { name: 'Klaar voor afhaling', exact: true }).click();
+  await bench.getByText('Mobiele klant', { exact: true }).click();
+  await bench.getByRole('button', { name: 'Afgehaald', exact: true }).click();
+  await bench.getByText('Mobiele klant', { exact: true }).waitFor({ state: 'hidden' });
+  await page.getByRole('link', { name: 'Overzicht' }).click();
+  await tiles.getByRole('link', { name: 'Reservaties' }).click();
+  await page.locator('#booking-search summary').click();
+  await page.getByLabel('Status', { exact: true }).selectOption('history');
+  await page.locator('#booking-results summary').click();
+  await page.getByText('Label 1 · Paar ski’s · Afgehaald', { exact: true }).waitFor();
 
   let pickup = 0;
   await page.route('**/api/workshop-status', route => {

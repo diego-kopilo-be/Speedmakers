@@ -114,7 +114,7 @@ function receiveForm(booking, suggestions) {
   return form;
 }
 
-const nextStates = { received: ['working', 'ready'], working: ['received', 'ready'], ready: ['working', 'collected'], collected: [] };
+const nextStatus = { received: 'working', working: 'ready', ready: 'collected' };
 
 function renderBooking(booking, suggestions) {
   const entry = document.createElement('details');
@@ -125,7 +125,7 @@ function renderBooking(booking, suggestions) {
   title.className = 'workshop-record-title';
   title.append(element('strong', booking.name), element('small',
     'SM-' + booking.reference_number + ' · ' + (booking.skis + booking.snowboards) + ' stuks'));
-  const badge = element('span', bookingStatusLabels[booking.status]);
+  const badge = element('span', booking.status === 'planned' ? 'Te ontvangen' : bookingStatusLabels[booking.status]);
   badge.className = 'workshop-badge';
   badge.dataset.status = booking.status;
   summary.append(title, badge);
@@ -141,7 +141,7 @@ function renderBooking(booking, suggestions) {
   entry.append(summary, body);
   if (booking.status === 'planned') {
     const registration = document.createElement('details');
-    registration.append(element('summary', 'Ontvangst registreren'));
+    registration.append(element('summary', 'Ontvangen'));
     registration.addEventListener('toggle', () => {
       if (registration.open && !registration.querySelector('form')) registration.append(receiveForm(booking, suggestions));
     });
@@ -149,6 +149,8 @@ function renderBooking(booking, suggestions) {
     return entry;
   }
   for (const item of booking.items) {
+    const state = nextStatus[item.status];
+    if (!state) continue;
     const row = document.createElement('div');
     row.className = 'workshop-item';
     row.append(element('h4', 'Label ' + item.label + ' · ' + (item.type === 'ski' ? 'Paar ski’s' : 'Snowboard')));
@@ -160,16 +162,14 @@ function renderBooking(booking, suggestions) {
     if (metadata.length) row.append(element('p', metadata.join(' · ')));
     const actions = document.createElement('div');
     actions.className = 'workshop-actions';
-    for (const state of nextStates[item.status]) {
-      const action = button(bookingStatusLabels[state], async () => {
-        await request(api, { area: 'workbench', action: 'item-status', id: item.id, status: state });
-        await refresh();
-        feedback.textContent = 'Label ' + item.label + ' · ' + bookingStatusLabels[state];
-      });
-      action.className = 'workshop-status-action';
-      action.dataset.status = state;
-      actions.append(action);
-    }
+    const action = button(bookingStatusLabels[state], async () => {
+      await request(api, { area: 'workbench', action: 'item-status', id: item.id, status: state });
+      await refresh();
+      feedback.textContent = 'Label ' + item.label + ' · ' + bookingStatusLabels[state];
+    });
+    action.className = 'workshop-status-action';
+    action.dataset.status = state;
+    actions.append(action);
     row.append(actions);
     body.append(row);
   }
