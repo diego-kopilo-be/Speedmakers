@@ -41,6 +41,12 @@ test('availability excludes the blocked and elapsed handover slots', async () =>
   const result = await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T17:29Z'));
   assert.deepEqual(result.map(slot => slot.start), ['18:30', '19:30', '20:00']);
 });
+test('custom handover slots outside the original evening window are offered', async () => {
+  const localBooking = bookingFields({ ...input, dropSlot: '12:00' });
+  assert.equal(localBooking.drop_at, '2027-01-08T11:00:00.000Z');
+  const fetcher = async () => Response.json([localBooking.drop_at]);
+  assert.deepEqual(await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T10:00Z')), [{ start: '12:00', end: '12:30' }]);
+});
 test('an absent day has no handover slots', async () => {
   const fetcher = async () => Response.json([]);
   const result = await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T17:00Z'));
