@@ -18,14 +18,18 @@ export function brusselsTime(date, time) {
 
 export function bookingFields(input) {
   const address = input?.address ?? '';
-  if (!validateBooking(input) || !/^[+0-9 ()./-]+$/.test(input.phone) || input.phone.replace(/\D/g, '').length < 7 ||
-      typeof address !== 'string' || address.length > 300) {
+  if (!validateBooking(input) || typeof address !== 'string' || address.length > 300) {
+    throw new WorkshopError(422, 'Controleer je contactgegevens, materiaalaantallen en datums.');
+  }
+  const email = input.email?.trim() ?? '';
+  const phone = input.phone?.trim() ?? '';
+  if (phone && (!/^[+0-9 ()./-]+$/.test(phone) || phone.replace(/\D/g, '').length < 7)) {
     throw new WorkshopError(422, 'Controleer je contactgegevens, materiaalaantallen en datums.');
   }
   const drop = brusselsTime(input.dropDate, input.dropSlot);
   if (!drop) throw new WorkshopError(422, 'Kies een geldig tijdslot.');
   return {
-    name: input.name.trim(), email: input.email.trim(), phone: input.phone.trim(),
+    name: input.name.trim(), email, phone,
     address: address.trim() || null, skis: input.skis, snowboards: input.snowboards,
     drop_at: drop.toISOString(), due_date: input.dueDate, notes: input.notes.trim(),
   };

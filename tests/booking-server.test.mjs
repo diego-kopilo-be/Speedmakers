@@ -16,9 +16,20 @@ test('Belgian standard time, summer time, and skipped local time', () => {
   assert.equal(brusselsTime('2027-07-09', '18:00').toISOString(), '2027-07-09T16:00:00.000Z');
   assert.equal(brusselsTime('2027-03-28', '02:30'), null);
 });
-test('booking validation rejects empty material and missing phone', () => {
+test('a booking accepts either contact channel and normalizes the unused field', () => {
+  const emailOnly = bookingFields({ ...input, phone: undefined });
+  assert.equal(emailOnly.email, input.email);
+  assert.equal(emailOnly.phone, '');
+  const phoneOnly = bookingFields({ ...input, email: '  ' });
+  assert.equal(phoneOnly.email, '');
+  assert.equal(phoneOnly.phone, input.phone);
+});
+
+test('a booking rejects missing contact details, invalid contact values and empty material', () => {
+  assert.throws(() => bookingFields({ ...input, email: '', phone: '  ' }), { status: 422 });
+  assert.throws(() => bookingFields({ ...input, email: 'geen-adres', phone: '' }), { status: 422 });
+  assert.throws(() => bookingFields({ ...input, email: '', phone: '123' }), { status: 422 });
   assert.throws(() => bookingFields({ ...input, skis: 0 }), { status: 422 });
-  assert.throws(() => bookingFields({ ...input, phone: '  ' }), { status: 422 });
 });
 test('network retries preserve the request ID sent to the database', async () => {
   const calls = [];

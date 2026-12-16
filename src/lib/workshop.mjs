@@ -13,9 +13,13 @@ export const isHalfHour = time => typeof time === 'string' && /^([01]\d|2[0-3]):
 
 export function validateBooking(b) {
   if (!b || typeof b!=='object') return false;
+  const email = b.email ?? '';
+  const phone = b.phone ?? '';
+  if (typeof email !== 'string' || typeof phone !== 'string' || email.length > 254 || phone.length > 40) return false;
+  const hasEmail = Boolean(email.trim());
+  const hasPhone = Boolean(phone.trim());
   return typeof b.name==='string' && b.name.trim().length>0 && b.name.length<=120 &&
-    typeof b.email==='string' && b.email.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email) &&
-    typeof b.phone==='string' && b.phone.length<=40 &&
+    (hasEmail || hasPhone) && (!hasEmail || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) &&
     [b.skis,b.snowboards].every(n=>Number.isInteger(n)&&n>=0&&n<=100) &&
     b.skis+b.snowboards>0 && slots(b.dropDate).length>0 && isHalfHour(b.dropSlot) &&
     slots(b.dueDate).length>0 && b.dueDate>b.dropDate &&

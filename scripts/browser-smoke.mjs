@@ -19,7 +19,8 @@ try {
   await page.route('**/api/workshop-booking**', async route => {
     if (route.request().method() === 'GET') return route.fulfill({ json: { slots: [{ start: '18:00', end: '18:30' }] } });
     const data = route.request().postDataJSON();
-    assert.equal(data.email, 'test@example.test');
+    assert.equal(data.email, '');
+    assert.equal(data.phone, '0470000000');
     assert.equal(data.skis, 1);
     creates++;
     if (creates === 1) {
@@ -38,13 +39,15 @@ try {
   await page.getByRole('heading', { name: 'Plan je onderhoud' }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.getByLabel('Naam', { exact: true }).fill('Mobiele klant');
-  await page.getByLabel('E-mailadres').fill('test@example.test');
-  await page.getByLabel('Gsm-nummer').fill('0470000000');
   await page.getByLabel('Paar ski’s').fill('1');
   await page.getByLabel('Afleverdatum').fill(future);
   await page.getByLabel('Aflevertijdslot').selectOption('18:00');
   await page.getByLabel('Gewenste afhaaldatum of vertrekdatum').fill(preferred);
   const reserve = page.getByRole('button', { name: 'Reserveer onderhoud' });
+  await reserve.click();
+  await page.getByText('Vul je e-mailadres of gsm-nummer in.').waitFor();
+  assert.equal(creates, 0);
+  await page.getByLabel('Gsm-nummer').fill('0470000000');
   await reserve.click();
   await page.waitForFunction(() => !document.querySelector('#booking button').disabled);
   await reserve.click();
