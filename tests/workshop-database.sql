@@ -120,6 +120,11 @@ begin
   end;
   perform public.workshop_customer_pickup(booking,grant_nonce,time_a + interval '2 days');
   perform public.workshop_customer_pickup(booking,grant_nonce,time_a + interval '2 days');
+  if (public.workshop_overview()->>'scheduled_pickups')::integer <> 1
+    or jsonb_array_length(public.workshop_search_bookings('workshop-test@example.org','pickup-scheduled',1)) <> 1
+    or (public.workshop_queue('workshop-test@example.org','ready')->'bookings'->0->>'pickup_at') is null then
+    raise exception 'confirmed pickup missing from the admin agenda';
+  end if;
   if (select count(*) from public.notifications where booking_id=booking) <> 3 then raise exception 'notification events missing or duplicated'; end if;
   select m into mail from public.workshop_claim_notifications(10) m where (m->>'booking_id')::uuid=booking and m->>'kind'='booked';
   if mail is null then raise exception 'outbox did not claim confirmation'; end if;

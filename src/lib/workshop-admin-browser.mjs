@@ -17,13 +17,30 @@ const logout = document.querySelector('#workshop-logout');
 const back = document.querySelector('#workshop-back');
 const views = [...panel.querySelectorAll('[data-workshop-view]')];
 
+function setBookingView(filter) {
+  search.elements.status.value = filter;
+  document.querySelector('#booking-filter-label').textContent = search.elements.status.selectedOptions[0].textContent;
+  const pickup = filter === 'pickup-scheduled';
+  document.querySelector('#booking-view-title').textContent = pickup ? 'Afhalen gepland' : 'Reservaties';
+  document.querySelector('#bookings-drop-link').setAttribute('aria-current', String(filter === 'planned'));
+  document.querySelector('#bookings-pickup-link').setAttribute('aria-current', String(pickup));
+  document.querySelector('#booking-new').hidden = pickup;
+}
+
 function showView(focus = false, notify = false) {
-  const stage = [...panel.querySelectorAll('.workshop-stages a')].some(link => link.hash === location.hash);
+  const stage = [...document.querySelectorAll('#werkvoorraad [data-stage]')].some(link => link.hash === location.hash);
   const view = views.find(section => '#' + section.id === location.hash) ||
-    (stage ? document.querySelector('#werkvoorraad') :
+    (location.hash === '#afhalen-gepland' ? document.querySelector('#reservaties') :
+      stage ? document.querySelector('#werkvoorraad') :
       location.hash === '#verzendingen' ? document.querySelector('#instellingen') : views[0]);
   for (const section of views) section.hidden = section !== view;
   back.hidden = view.id === 'overzicht';
+  if (notify && view.id === 'reservaties') {
+    search.reset();
+    setBookingView(location.hash === '#afhalen-gepland' ? 'pickup-scheduled' : 'planned');
+    page = 1;
+    editor.open = false;
+  }
   if (location.hash === '#verzendingen') document.querySelector('#verzendingen').open = true;
   if (focus && !panel.hidden) {
     view.querySelector('h2').focus({ preventScroll: true });
@@ -33,6 +50,13 @@ function showView(focus = false, notify = false) {
 }
 
 window.addEventListener('hashchange', () => showView(true, true));
+for (const link of document.querySelectorAll('#bookings-drop-link, #bookings-pickup-link')) {
+  link.addEventListener('click', event => {
+    if (link.hash !== location.hash) return;
+    event.preventDefault();
+    showView(true, true);
+  });
+}
 let page = 1;
 let editing = null;
 let requestId = crypto.randomUUID();
@@ -72,6 +96,7 @@ function action(label, run) {
 
 function renderBooking(booking) {
   const card = document.createElement('details');
+  card.dataset.booking = booking.id;
   card.className = 'workshop-disclosure workshop-record';
   const summary = document.createElement('summary');
   const title = document.createElement('span');
@@ -81,6 +106,11 @@ function renderBooking(booking) {
   const reference = document.createElement('small');
   reference.textContent = 'SM-' + booking.reference_number;
   title.append(name, reference);
+  if (booking.status === 'ready' && booking.pickup_at) {
+    const appointment = document.createElement('small');
+    appointment.textContent = 'Afhalen · ' + displayDateTime.format(new Date(booking.pickup_at));
+    title.append(appointment);
+  }
   const badge = document.createElement('span');
   badge.className = 'workshop-badge';
   badge.dataset.status = booking.status;
@@ -157,9 +187,17 @@ function renderBooking(booking) {
   return card;
 }
 
+let bookingListRequest = 0;
 async function loadBookings() {
+  const current = ++bookingListRequest;
   const result = await request(api, { ...Object.fromEntries(new FormData(search)), action: 'search-bookings', page });
-  const items = result.bookings.map(renderBooking);
+  if (current !== bookingListRequest) return;
+  const expanded = new Set([...results.querySelectorAll('details[data-booking][open]')].map(card => card.dataset.booking));
+  const items = result.bookings.map(booking => {
+    const card = renderBooking(booking);
+    card.open = expanded.has(booking.id);
+    return card;
+  });
   if (!items.length) {
     const empty = document.createElement('p');
     empty.textContent = 'Geen reservaties gevonden.';
@@ -201,6 +239,7 @@ function resetEditor() {
 }
 
 async function showPanel() {
+  setBookingView(location.hash === '#afhalen-gepland' ? 'pickup-scheduled' : 'planned');
   await loadBookings();
   login.hidden = true;
   panel.hidden = false;
@@ -271,7 +310,7 @@ document.querySelector('#admin-booking-reset').addEventListener('click', () => {
   document.querySelector('#booking-new').focus();
 });
 search.elements.status.addEventListener('change', () => {
-  document.querySelector('#booking-filter-label').textContent = search.elements.status.selectedOptions[0].textContent;
+  setBookingView(search.elements.status.value);
   search.requestSubmit();
 });
 search.addEventListener('submit', event => {
@@ -284,6 +323,17 @@ next.addEventListener('click', () => { page++; loadBookings().catch(handleError)
 document.addEventListener('workshop:view', event => {
   if (event.detail === 'reservaties') void loadBookings().catch(handleError);
 });
+function refreshAppointments() {
+  if (panel.hidden || document.hidden) return;
+  if (!document.querySelector('#reservaties').hidden && !editor.open && !results.contains(document.activeElement)) {
+    void loadBookings().catch(handleError);
+  }
+  document.dispatchEvent(new Event('workshop:refresh-appointments'));
+}
+document.addEventListener('visibilitychange', refreshAppointments);
+window.addEventListener('focus', refreshAppointments);
+window.setInterval(refreshAppointments, 30000);
+
 showPanel().catch(error => {
   handleError(error);
   if (error.status === 401) report();

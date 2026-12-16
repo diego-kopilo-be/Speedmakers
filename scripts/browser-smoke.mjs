@@ -63,7 +63,7 @@ try {
     email: 'test@example.test', phone: '0470000000', drop_at: future + 'T17:00:00Z',
     due_date: preferred, status: 'planned', skis: 2, snowboards: 0, priority: 0, notes: '', items: [],
   };
-  const readyBooking = { ...booking, id: 'existing-ready', reference_number: '41', name: 'Klant klaar voor afhaling', status: 'ready',
+  const readyBooking = { ...booking, id: 'existing-ready', reference_number: '41', name: 'Klant klaar voor afhaling', status: 'ready', pickup_at: preferred + 'T17:00:00Z',
     items: [{ id: 'ready-1', label: '91', type: 'ski', status: 'ready' }] };
   const allBookings = [booking, readyBooking];
   const week = { available: 2, used: 1, total: 2, sessions: [], blocked: [], late: [], absences: [], absence_conflicts: [], handover: {} };
@@ -77,7 +77,8 @@ try {
       }
       if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
       if (data.action === 'search-bookings') {
-        return route.fulfill({ json: { bookings: allBookings.filter(row => data.status === 'active' || (data.status === 'history' && row.status === 'collected') || row.status === data.status), hasNext: false } });
+        return route.fulfill({ json: { bookings: allBookings.filter(row => data.status === 'active' || (data.status === 'history' && row.status === 'collected') ||
+          (data.status === 'pickup-scheduled' && row.status === 'ready' && row.pickup_at) || row.status === data.status), hasNext: false } });
       }
       if (data.action === 'search-queue') {
         const open = allBookings.filter(row => row.status !== 'collected');
@@ -121,6 +122,7 @@ try {
       received: booking.items.filter(item => item.status === 'received').length,
       working: booking.items.filter(item => item.status === 'working').length,
       ready_pickups: allBookings.filter(row => row.status === 'ready').length,
+      scheduled_pickups: allBookings.filter(row => row.status === 'ready' && row.pickup_at).length,
       next_work: allBookings.filter(row => ['received','working'].includes(row.status)), week,
     } });
     if (params.has('notifications')) return route.fulfill({ json: [] });
@@ -132,6 +134,11 @@ try {
   const tiles = page.getByRole('navigation', { name: 'Werkplaatstaken' });
   await tiles.waitFor();
   assert.equal(await tiles.getByRole('link').count(), 4);
+  await page.getByRole('link', { name: /Afhalen gepland/ }).click();
+  await page.getByRole('heading', { name: 'Afhalen gepland' }).waitFor();
+  await page.locator('#booking-results').getByText(/Afhalen ·/).waitFor();
+  assert.equal(await page.locator('#booking-results').getByText('Mobiele klant', { exact: true }).count(), 0);
+  await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Instellingen' }).click();
   await page.getByRole('heading', { name: 'Instellingen' }).waitFor();
   assert.equal(await page.locator('#outbox-refresh').isVisible(), false);

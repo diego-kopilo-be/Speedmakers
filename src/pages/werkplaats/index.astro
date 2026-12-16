@@ -48,9 +48,13 @@ const tiles = [
       </section>
       <section id="reservaties" data-workshop-view hidden>
         <div class="workshop-section-heading">
-          <h2 tabindex="-1">Reservaties</h2>
+          <h2 id="booking-view-title" tabindex="-1">Reservaties</h2>
           <button id="booking-new" type="button">+ Nieuw</button>
         </div>
+        <nav class="workshop-stages" aria-label="Afleveringen en afhalingen">
+          <a href="#reservaties" id="bookings-drop-link" aria-current="true">Te ontvangen</a>
+          <a href="#afhalen-gepland" id="bookings-pickup-link" aria-current="false">Afhalen gepland</a>
+        </nav>
         <details id="booking-editor">
           <summary class="workshop-sr-only">Reservatie toevoegen of wijzigen</summary>
           <form id="admin-booking">
@@ -71,7 +75,7 @@ const tiles = [
             <summary>Status <span id="booking-filter-label" class="workshop-badge">Te ontvangen</span></summary>
             <label for="booking-status-select">Status</label>
               <select id="booking-status-select" name="status">
-                <option value="planned" selected>Te ontvangen</option><option value="active">Alle actieve</option><option value="history">Historisch</option>
+                <option value="planned" selected>Te ontvangen</option><option value="pickup-scheduled">Afhalen gepland</option><option value="active">Alle actieve</option><option value="history">Historisch</option>
                 <option value="">Alle reservaties</option><option value="received">Ontvangen</option><option value="working">In onderhoud</option>
                 <option value="ready">Klaar</option><option value="collected">Afgehaald</option><option value="cancelled">Geannuleerd</option>
               </select>

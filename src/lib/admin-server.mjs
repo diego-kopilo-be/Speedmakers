@@ -38,7 +38,7 @@ export async function signOut(token, config) {
   if (token) await supabase('/auth/v1/logout?scope=local', config, { auth: true, token, method: 'POST' });
 }
 
-const filters = ['active', 'history', 'planned', 'received', 'working', 'ready', 'collected', 'cancelled'];
+const filters = ['active', 'history', 'planned', 'pickup-scheduled', 'received', 'working', 'ready', 'collected', 'cancelled'];
 
 export async function bookingHistory(config, params) {
   const query = (params.get('q') || '').trim();
