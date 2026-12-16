@@ -1,0 +1,49 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import WorkshopBookingFields from '../components/WorkshopBookingFields.astro';
+import { workshop } from '../content/business.js';
+import '../styles/workshop.css';
+---
+<SiteLayout title="Plan je onderhoud" description="Reserveer onderhoud voor je ski’s of snowboard in het Speedmakers-atelier in Slijpe.">
+  <section class="workshop workshop--narrow">
+    <h1>Plan je onderhoud</h1>
+    <p>Breng je materiaal naar ons atelier in de {workshop.street}, {workshop.city}.</p>
+    <form id="booking">
+      <WorkshopBookingFields />
+      <p>We houden rekening met je gewenste datum en laten je weten zodra je materiaal klaar is.</p>
+      <button type="submit">Reserveer onderhoud</button>
+      <p id="booking-feedback" role="status"></p>
+    </form>
+  </section>
+</SiteLayout>
+<script>
+  import { bindDropSlots, request, reservationInput } from '../lib/workshop-browser.mjs';
+  const form = document.querySelector<HTMLFormElement>('#booking')!;
+  const feedback = document.querySelector('#booking-feedback')!;
+  const button = form.querySelector('button')!;
+  const populate = bindDropSlots(form, {
+    publicForm: true, onError: message => { feedback.textContent = message; },
+  });
+  let requestId = crypto.randomUUID();
+  form.addEventListener('input', () => { if (!button.disabled) requestId = crypto.randomUUID(); });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    feedback.textContent = 'Bezig met reserveren…';
+    try {
+      const reply = await request('/api/workshop-booking', reservationInput(form, requestId));
+      feedback.textContent = 'Reservatie ontvangen (SM-' + reply.reference + ').' +
+        (reply.warning ? ' ' + reply.warning : '');
+      form.reset();
+      await populate();
+      requestId = crypto.randomUUID();
+    } catch (error) {
+      feedback.textContent = error instanceof TypeError
+        ? 'Je reservatie kon niet bevestigd worden. Probeer dezelfde aanvraag opnieuw.'
+        : error instanceof Error ? error.message : 'Probeer opnieuw.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>

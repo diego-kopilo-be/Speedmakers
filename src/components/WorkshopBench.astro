@@ -1,0 +1,19 @@
+<section id="werkvoorraad" data-workshop-view hidden>
+  <h2 tabindex="-1">Werkvoorraad</h2>
+  <nav class="workshop-stages" aria-label="Status werkvoorraad">
+    <a href="#werkvoorraad" data-stage="all" aria-current="true">Alles</a>
+    <a href="#te-starten" data-stage="received" data-status="received">Te starten</a>
+    <a href="#in-onderhoud" data-stage="working" data-status="working">In onderhoud</a>
+    <a href="#klaar-voor-afhaling" data-stage="ready" data-status="ready">Klaar voor afhaling</a>
+  </nav>
+  <form id="bench-search" class="workshop-search workshop-search-row">
+    <label><span class="workshop-sr-only">Reservatie of label</span><input type="search" name="q" placeholder="Zoek reservatie of label" maxlength="254" /></label>
+    <button>Zoek</button>
+  </form>
+  <p id="bench-message" role="status"></p>
+  <p id="bench-count"></p>
+  <div id="bench-list"></div>
+</section>
+<script>
+  import '../lib/workshop-bench-browser.mjs';
+</script>

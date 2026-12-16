@@ -1,0 +1,22 @@
+---
+const { admin = false } = Astro.props;
+---
+<label>Naam<input name="name" required maxlength="120" autocomplete="name" /></label>
+<label>E-mailadres<input name="email" type="email" maxlength="254" required autocomplete="email" /></label>
+<label>Gsm-nummer<input name="phone" type="tel" maxlength="40" required autocomplete="tel" /></label>
+{!admin && <label>Adres (optioneel)<input name="address" maxlength="300" autocomplete="street-address" /></label>}
+<div class="workshop-grid">
+  <label>Paar ski’s<input name="skis" type="number" min="0" max="100" value="0" required /></label>
+  <label>Snowboards<input name="snowboards" type="number" min="0" max="100" value="0" required /></label>
+</div>
+<label>Afleverdatum<input name="dropDate" type="date" required /></label>
+<label>Aflevertijdslot<select name="dropSlot" required><option value="">Kies eerst een datum</option></select></label>
+<label>Gewenste afhaaldatum of vertrekdatum<input name="dueDate" type="date" required /></label>
+{admin ? (
+  <details class="workshop-optional-fields">
+    <summary>Meer gegevens</summary>
+    <label>Adres (optioneel)<input name="address" maxlength="300" autocomplete="street-address" /></label>
+    <label>Opmerkingen (optioneel)<textarea name="notes" maxlength="1000"></textarea></label>
+  </details>
+) : <label>Opmerkingen (optioneel)<textarea name="notes" maxlength="1000"></textarea></label>}
+{!admin && <div hidden><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>}
