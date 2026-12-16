@@ -129,7 +129,7 @@ begin
       or (day in (6, 7) and time_of_day >= time '18:30' and time_of_day < time '20:00')
       or (day = 7 and time_of_day >= time '09:30' and time_of_day < time '11:30')
     )
-    or exists (select 1 from public.workshop_absences where day = local_slot::date)
+    or exists (select 1 from public.workshop_absences a where a.day = local_slot::date)
     or exists (select 1 from public.blocked_slots where start_at = p_slot)
   then
     raise sqlstate 'PT422' using message = 'slot_unavailable';
