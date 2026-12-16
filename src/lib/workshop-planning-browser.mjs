@@ -8,15 +8,19 @@ const blockForm = document.querySelector('#planning-block-form');
 const feedback = document.querySelector('#planning-message');
 const dateField = selector.elements.namedItem('week');
 const sessions = document.querySelector('#planning-sessions');
+const sessionEditor = document.querySelector('#planning-session-editor');
+const blockFeedback = document.querySelector('#planning-block-message');
+const range = document.querySelector('#planning-range');
+const weekFormatter = new Intl.DateTimeFormat('nl-BE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 let sessionId = null;
 dateField.value = dateFormatter.format(new Date());
 
-async function run(work) {
-  feedback.textContent = '';
+async function run(work, message = feedback) {
+  message.textContent = '';
   try {
     await work();
   } catch (error) {
-    feedback.textContent = error.message || 'Planning tijdelijk niet beschikbaar.';
+    message.textContent = error.message || 'Planning tijdelijk niet beschikbaar.';
   }
 }
 
@@ -28,7 +32,7 @@ function listItem(text) {
 
 function renderSession(session) {
   const row = document.createElement('div');
-  row.className = 'workshop-card workshop-actions';
+  row.className = 'workshop-session';
   const label = document.createElement('span');
   label.textContent = displayDateTime.format(new Date(session.start_at)) + ' – ' + timeFormatter.format(new Date(session.end_at));
   const edit = document.createElement('button');
@@ -39,7 +43,8 @@ function renderSession(session) {
     sessionForm.elements.namedItem('date').value = dateFormatter.format(new Date(session.start_at));
     sessionForm.elements.namedItem('start').value = timeFormatter.format(new Date(session.start_at));
     sessionForm.elements.namedItem('end').value = timeFormatter.format(new Date(session.end_at));
-    sessionForm.scrollIntoView();
+    sessionEditor.open = true;
+    sessionForm.elements.namedItem('date').focus();
   };
   const remove = document.createElement('button');
   remove.type = 'button';
@@ -50,24 +55,59 @@ function renderSession(session) {
     await request(api, { area: 'planning', action: 'session-delete', id: session.id });
     await showWeek();
   });
-  row.append(label, edit, remove);
+  const options = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'Opties';
+  const actions = document.createElement('div');
+  actions.className = 'workshop-actions';
+  actions.append(edit, remove);
+  options.append(summary, actions);
+  row.append(label, options);
   return row;
 }
 
 async function showWeek() {
-  const data = await request(api + '?week=' + encodeURIComponent(dateField.value));
+  const selected = dateField.value;
+  const first = new Date(selected + 'T12:00:00Z');
+  first.setUTCDate(first.getUTCDate() - (first.getUTCDay() + 6) % 7);
+  const last = new Date(first);
+  last.setUTCDate(last.getUTCDate() + 6);
+  range.textContent = weekFormatter.formatRange(first, last);
+  const data = await request(api + '?week=' + encodeURIComponent(selected));
+  if (dateField.value !== selected || document.querySelector('#workshop-admin').hidden) return;
   document.querySelector('#planning-summary').textContent =
-    'Ingesteld ' + data.total / 2 + ' u · gepland ' + data.used / 2 + ' u · vrij ' + (data.available - data.used) / 2 + ' u';
+    data.used / 2 + ' u gepland · ' + (data.available - data.used) / 2 + ' u vrij';
   document.querySelector('#planning-late').replaceChildren(...data.late.map(item =>
     listItem('Risico op vertraging · SM-' + item.reference + ' · ' + item.due.split('-').reverse().join('/'))
   ));
   sessions.replaceChildren(...data.sessions.map(renderSession));
-  document.querySelector('#planning-blocks').replaceChildren(...data.blocked.map(time =>
-    listItem('Geblokkeerd · ' + displayDateTime.format(new Date(time)))
-  ));
+  const blocked = document.querySelector('#planning-blocks');
+  blocked.replaceChildren(...(data.blocked.length ? data.blocked.map(time =>
+    listItem(displayDateTime.format(new Date(time)))
+  ) : [listItem('Geen momenten geblokkeerd.')]));
+  document.querySelector('#planning-block-count').textContent = data.blocked.length;
 }
 
-selector.onsubmit = event => { event.preventDefault(); void run(showWeek); };
+selector.onsubmit = event => {
+  event.preventDefault();
+  void run(async () => {
+    await showWeek();
+    selector.closest('details').open = false;
+  });
+};
+for (const button of document.querySelectorAll('[data-week-step]')) {
+  button.onclick = () => {
+    const date = new Date(dateField.value + 'T12:00:00Z');
+    date.setUTCDate(date.getUTCDate() + Number(button.dataset.weekStep) * 7);
+    dateField.value = date.toISOString().slice(0, 10);
+    void run(showWeek);
+  };
+}
+document.querySelector('#planning-session-reset').onclick = () => {
+  sessionId = null;
+  sessionForm.reset();
+  sessionEditor.open = false;
+};
 sessionForm.onsubmit = event => {
   event.preventDefault();
   void run(async () => {
@@ -76,6 +116,7 @@ sessionForm.onsubmit = event => {
     dateField.value = values.date;
     sessionId = null;
     sessionForm.reset();
+    sessionEditor.open = false;
     await showWeek();
     feedback.textContent = 'Onderhoudsmoment opgeslagen.';
   });
@@ -94,8 +135,9 @@ blockForm.onsubmit = event => {
     await request(api, { ...values, area: 'planning', action });
     dateField.value = values.date;
     await showWeek();
-    feedback.textContent = 'Beschikbaarheid bijgewerkt.';
-  });
+    blockForm.closest('details').open = false;
+    blockFeedback.textContent = 'Beschikbaarheid bijgewerkt.';
+  }, blockFeedback);
 };
 document.querySelector('#planning-template').onsubmit = event => {
   event.preventDefault();
@@ -103,7 +145,8 @@ document.querySelector('#planning-template').onsubmit = event => {
     const values = Object.fromEntries(new FormData(event.target));
     await request(api, { ...values, area: 'planning', action: 'week-template', date: dateField.value });
     await showWeek();
-    feedback.textContent = 'De drie onderhoudsmomenten zijn opgeslagen.';
+    event.target.closest('details').open = false;
+    feedback.textContent = 'Standaardweek opgeslagen.';
   });
 };
 document.addEventListener('workshop:signed-in', () => { void run(showWeek); });

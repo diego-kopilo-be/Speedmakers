@@ -2,7 +2,7 @@
 import '../styles/site.css';
 import { workshop } from '../content/business.js';
 
-const { title, description, privatePage = false } = Astro.props;
+const { title, description, privatePage = false, compact = false } = Astro.props;
 const links = [
   { label: 'Home', href: '/' },
   { label: 'FAQ', href: '/faq/' },
@@ -25,7 +25,7 @@ const pageTitle = title === 'Home' ? 'Speedmakers | Ski- en snowboardonderhoud i
   </head>
   <body>
     <a class="skip-link" href="#inhoud">Spring naar de inhoud</a>
-    <header class="site-header">
+    {!compact && <header class="site-header">
       <div class="shell header-inner">
         <a class="header-logo" href="/" aria-label="Speedmakers, home">
           <img src="/images/speedmakers-wordmark.webp" alt="" width="560" height="98" />
@@ -36,11 +36,11 @@ const pageTitle = title === 'Home' ? 'Speedmakers | Ski- en snowboardonderhoud i
           ))}
         </nav>
       </div>
-    </header>
+    </header>}
     <main id="inhoud">
       <slot />
     </main>
-    <footer class="site-footer">
+    {!compact && <footer class="site-footer">
       <div class="shell footer-inner">
         <a class="footer-logo" href="/" aria-label="Speedmakers, home">
           <img src="/images/speedmakers-logo.webp" alt="" width="420" height="280" loading="lazy" />
@@ -48,6 +48,6 @@ const pageTitle = title === 'Home' ? 'Speedmakers | Ski- en snowboardonderhoud i
         <address>{workshop.street}<br />{workshop.city}</address>
         <a href={`mailto:${workshop.email}`}>{workshop.email}</a>
       </div>
-    </footer>
+    </footer>}
   </body>
 </html>

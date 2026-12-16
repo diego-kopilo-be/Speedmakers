@@ -13,6 +13,24 @@ const prev = document.querySelector('#booking-prev');
 const next = document.querySelector('#booking-next');
 const results = document.querySelector('#booking-results');
 const populate = bindDropSlots(form);
+const logout = document.querySelector('#workshop-logout');
+const back = document.querySelector('#workshop-back');
+const views = [...panel.querySelectorAll('[data-workshop-view]')];
+
+function showView(focus = false) {
+  const view = views.find(section => '#' + section.id === location.hash) ||
+    (location.hash === '#verzendingen' ? document.querySelector('#instellingen') : views[0]);
+  for (const section of views) section.hidden = section !== view;
+  back.hidden = view.id === 'overzicht';
+  if (location.hash === '#verzendingen') document.querySelector('#verzendingen').open = true;
+  if (focus && !panel.hidden) {
+    view.querySelector('h2').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+  document.dispatchEvent(new CustomEvent('workshop:view', { detail: view.id }));
+}
+
+window.addEventListener('hashchange', () => showView(true));
 let page = 1;
 let editing = null;
 let requestId = crypto.randomUUID();
@@ -24,6 +42,7 @@ function report(message = '') {
 function handleError(error) {
   if (error.status === 401) {
     panel.hidden = true;
+    logout.hidden = true;
     results.replaceChildren();
     document.dispatchEvent(new Event('workshop:signed-out'));
     resetEditor();
@@ -50,24 +69,36 @@ function action(label, run) {
 }
 
 function renderBooking(booking) {
-  const card = document.createElement('article');
-  card.className = 'workshop-card';
-  const heading = document.createElement('h3');
-  heading.textContent = 'SM-' + booking.reference_number + ' · ' + booking.name;
+  const card = document.createElement('details');
+  card.className = 'workshop-disclosure workshop-record';
+  const summary = document.createElement('summary');
+  const title = document.createElement('span');
+  title.className = 'workshop-record-title';
+  const name = document.createElement('strong');
+  name.textContent = booking.name;
+  const reference = document.createElement('small');
+  reference.textContent = 'SM-' + booking.reference_number;
+  title.append(name, reference);
+  const badge = document.createElement('span');
+  badge.className = 'workshop-badge';
+  badge.dataset.status = booking.status;
+  badge.textContent = bookingStatusLabels[booking.status];
+  summary.append(title, badge);
+  const body = document.createElement('div');
+  body.className = 'workshop-disclosure-body';
   const details = document.createElement('p');
   details.textContent = [
-    bookingStatusLabels[booking.status],
     displayDateTime.format(new Date(booking.drop_at)),
     'gewenst ' + booking.due_date.split('-').reverse().join('/'),
     booking.skis + ' paar ski’s, ' + booking.snowboards + ' snowboards',
   ].join(' · ');
   const contact = document.createElement('p');
   contact.textContent = [booking.email, booking.phone, booking.address].filter(Boolean).join(' · ');
-  card.append(heading, details, contact);
+  body.append(details, contact);
   if (booking.notes) {
     const notes = document.createElement('p');
     notes.textContent = booking.notes;
-    card.append(notes);
+    body.append(notes);
   }
   const actions = document.createElement('div');
   actions.className = 'workshop-actions';
@@ -109,7 +140,8 @@ function renderBooking(booking) {
       report('Persoonsgegevens verwijderd.');
     }));
   }
-  card.append(actions);
+  body.append(actions);
+  card.append(summary, body);
   return card;
 }
 
@@ -125,6 +157,7 @@ async function loadBookings() {
   document.querySelector('#booking-page').textContent = 'Pagina ' + page;
   prev.disabled = page === 1;
   next.disabled = !result.hasNext;
+  document.querySelector('#booking-pagination').hidden = page === 1 && !result.hasNext;
 }
 
 function editBooking(booking) {
@@ -155,6 +188,8 @@ async function showPanel() {
   await loadBookings();
   login.hidden = true;
   panel.hidden = false;
+  logout.hidden = false;
+  showView(Boolean(location.hash));
   document.dispatchEvent(new Event('workshop:signed-in'));
   report();
 }
@@ -174,7 +209,7 @@ login.addEventListener('submit', async event => {
   }
 });
 
-document.querySelector('#workshop-logout').addEventListener('click', async () => {
+logout.addEventListener('click', async () => {
   try {
     await request(api, { action: 'logout' });
   } catch (error) {
@@ -182,8 +217,11 @@ document.querySelector('#workshop-logout').addEventListener('click', async () =>
   } finally {
     results.replaceChildren();
     resetEditor();
+    editor.open = false;
     panel.hidden = true;
+    logout.hidden = true;
     login.hidden = false;
+    document.dispatchEvent(new Event('workshop:signed-out'));
   }
 });
 
@@ -206,7 +244,17 @@ form.addEventListener('submit', async event => {
   }
 });
 
-document.querySelector('#admin-booking-reset').addEventListener('click', resetEditor);
+document.querySelector('#booking-new').addEventListener('click', () => {
+  resetEditor();
+  editor.open = true;
+  form.elements.namedItem('name').focus();
+});
+document.querySelector('#admin-booking-reset').addEventListener('click', () => {
+  resetEditor();
+  editor.open = false;
+  document.querySelector('#booking-new').focus();
+});
+search.elements.status.addEventListener('change', () => search.requestSubmit());
 search.addEventListener('submit', event => {
   event.preventDefault();
   page = 1;
@@ -255,5 +303,7 @@ async function loadOutbox() {
   }
 }
 document.querySelector('#outbox-refresh').addEventListener('click', loadOutbox);
-document.addEventListener('workshop:signed-in', loadOutbox);
+document.querySelector('#verzendingen').addEventListener('toggle', event => {
+  if (event.currentTarget.open && !panel.hidden) void loadOutbox();
+});
 document.addEventListener('workshop:signed-out', () => { outbox.replaceChildren(); outboxFeedback.textContent = ''; });

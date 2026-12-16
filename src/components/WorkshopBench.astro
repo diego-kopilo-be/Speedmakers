@@ -1,8 +1,8 @@
-<section id="werkvoorraad">
-  <h2>Werkplaats</h2>
-  <form id="bench-search">
-    <label>Reservatie of label<input type="search" name="q" maxlength="254" /></label>
-    <button>Zoeken</button>
+<section id="werkvoorraad" data-workshop-view hidden>
+  <h2 tabindex="-1">Werkvoorraad</h2>
+  <form id="bench-search" class="workshop-search workshop-search-row">
+    <label><span class="workshop-sr-only">Reservatie of label</span><input type="search" name="q" placeholder="Zoek reservatie of label" maxlength="254" /></label>
+    <button>Zoek</button>
   </form>
   <p id="bench-message" role="status"></p>
   <p id="bench-count"></p>
