@@ -2,7 +2,7 @@
 
 ## Omgevingen
 
-De Astro-pagina’s blijven statisch. De endpoints in `api/` draaien op Vercel. Gebruik een aparte database en afzenderinstellingen in previews. De productieomgeving gebruikt de bestaande Speedmakers-infrastructuur.
+De Astro-pagina’s blijven statisch. De endpoints in `api/` draaien op Vercel. Voor de eerste beschermde preview wordt het bestaande, lege Supabase-project Speedmakers gebruikt. Maak alleen herkenbare testreservaties en verwerk testmail uitsluitend via `WORKSHOP_PREVIEW_EMAIL`. Ruim de testgegevens op en verwijder de previewtoegang tot deze database voordat echte reservaties worden aangenomen. Gebruik voor previews na livegang een afzonderlijke database of de geïsoleerde GitHub-tests.
 
 | Variabele | Gebruik |
 | --- | --- |
@@ -22,3 +22,15 @@ Schakel publieke registratie uit onder Supabase Auth. Maak de beheerder aan via 
 ## Verificatie
 
 Voer `npm ci`, `node --test` en `npm run build` uit. Test `/api/workshop-booking` en `/api/workshop-admin` ook op de Vercel-preview, omdat Astro dev alleen de statische frontend serveert.
+
+## Planning
+
+Vul per week de werkelijke onderhoudsmomenten in via de weekplanning. Het sjabloon biedt 22 of 26 stuks en vraagt de flexibele weekavond en de drie starturen. De klant kan ook bij een capaciteitswaarschuwing reserveren. Aflever- en afhaalblokkeringen staan los van de onderhoudsuren.
+
+## E-mail en persoonsgegevens
+
+Configureer `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `APP_BASE_URL`, `WORKSHOP_STATUS_SECRET` en `CRON_SECRET` als servervariabelen. Gebruik een geverifieerd Resend-domein. Stel voor een preview expliciet `WORKSHOP_PREVIEW_EMAIL` in met een gecontroleerd testadres. De preview verzendt uitsluitend naar dat adres. De persoonlijke statuslink verloopt 90 dagen na het verstrijken van de gewenste datum of 90 dagen na de laatste statusvernieuwing als die later valt.
+
+Vercel Cron is ingesteld als dagelijkse reserve. Stel regulier herproberen om de tien minuten in met Supabase Cron. Activeer daarvoor `pg_cron` en `pg_net`, maak de Vault-items `workshop_cron_url` en `workshop_cron_secret` aan en voer `supabase/operations/schedule-notifications.sql` uit. De URL is de publieke, met HTTPS bereikbare URL naar `/api/workshop-notifications`. Het geheim moet overeenkomen met `CRON_SECRET` in Vercel. De niet-commerciële Speedmakers-werkplaats blijft op Vercel Hobby. De dagelijkse Vercel-taak past binnen dit plan. Supabase verzorgt de herpogingen tussen de dagelijkse uitvoeringen. Na een geslaagde reservering, afronding of afhaalkeuze volgt ook een directe verzendpoging. Controleer mislukte of onzekere leveringen via de verzendhistoriek en Resend. Na 22 uur zonder bevestiging vraagt een verzending manuele controle vanwege de idempotentieperiode van Resend.
+
+Beheerders kunnen een persoonlijke link intrekken of een afgesloten reservatie anonimiseren en tegelijk de persoonsgegevens uit de outbox verwijderen. Leg de toepasselijke bewaartermijn vast vóór productie en plan de periodieke opschoning volgens die termijn.

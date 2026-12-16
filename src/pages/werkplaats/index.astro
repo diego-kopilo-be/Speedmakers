@@ -1,12 +1,27 @@
 ---
 import SiteLayout from '../../layouts/SiteLayout.astro';
+import WorkshopBench from '../../components/WorkshopBench.astro';
 import WorkshopPlanning from '../../components/WorkshopPlanning.astro';
 import WorkshopBookingFields from '../../components/WorkshopBookingFields.astro';
 import '../../styles/workshop.css';
+import '../../styles/workshop-admin.css';
+
+const tiles = [
+  { href: '#werkvoorraad', title: 'Werkvoorraad', stat: 'queue', label: 'stukken te doen', symbol: 'work' },
+  { href: '#reservaties', title: 'Reservaties', stat: 'planned', label: 'te ontvangen', symbol: 'booking' },
+  { href: '#planning', title: 'Planning', stat: 'capacity', label: 'uur vrij deze week', symbol: 'calendar' },
+  { href: '#instellingen', title: 'Instellingen', symbol: 'settings' },
+];
 ---
-<SiteLayout title="Werkplaats" description="Speedmakers-beheeromgeving" privatePage>
-  <section class="workshop">
-    <h1>Speedmakers-werkplaats</h1>
+<SiteLayout title="Werkplaats" description="Speedmakers-beheeromgeving" privatePage compact>
+  <section class="workshop workshop-admin-shell">
+    <header class="workshop-top">
+      <div>
+        <a class="workshop-brand" href="/">Speedmakers</a>
+        <h1>Werkplaats</h1>
+      </div>
+      <button id="workshop-logout" class="secondary" type="button" hidden>Uitloggen</button>
+    </header>
     <p id="admin-status" role="status">Bezig met laden…</p>
     <form id="workshop-login" hidden>
       <label>E-mailadres<input name="email" type="email" autocomplete="username" required /></label>
@@ -14,50 +29,76 @@ import '../../styles/workshop.css';
       <button>Aanmelden</button>
     </form>
     <div id="workshop-admin" hidden>
-      <div class="workshop-actions">
-        <a href="#overzicht">Overzicht</a>
-        <a href="#reservaties">Reservaties / Planning</a>
-        <button id="workshop-logout" class="secondary" type="button">Uitloggen</button>
-      </div>
-      <section id="overzicht">
-        <h2>Overzicht</h2>
-        <div id="workshop-overview" class="workshop-card">
-          <p>Zoek een reservatie of open de actieve werkvoorraad.</p>
-        </div>
+      <a id="workshop-back" class="workshop-back" href="#overzicht" hidden>← Overzicht</a>
+      <section id="overzicht" data-workshop-view>
+        <h2 tabindex="-1">Overzicht</h2>
+        <nav class="workshop-tiles" aria-label="Werkplaatstaken">
+          {tiles.map(({ href, title, stat, label, symbol }) => (
+            <a class="workshop-tile" href={href}>
+              <span class="workshop-tile-symbol" aria-hidden="true">
+                {symbol === 'work' ? '▤' : symbol === 'booking' ? '☷' : symbol === 'calendar' ? '▦' : '⚙'}
+              </span>
+              <strong>{title}</strong>
+              {stat && <span class="workshop-tile-stat"><b data-workshop-stat={stat}>–</b> {label}</span>}
+              <span class="workshop-tile-arrow" aria-hidden="true">→</span>
+            </a>
+          ))}
+        </nav>
+        <div id="workshop-overview"></div>
       </section>
-      <section id="reservaties">
-        <h2>Reservaties</h2>
+      <section id="reservaties" data-workshop-view hidden>
+        <div class="workshop-section-heading">
+          <h2 id="booking-view-title" tabindex="-1">Reservaties</h2>
+          <button id="booking-new" type="button">+ Nieuw</button>
+        </div>
+        <nav class="workshop-stages" aria-label="Afleveringen en afhalingen">
+          <a href="#reservaties" id="bookings-drop-link" aria-current="true">Te ontvangen</a>
+          <a href="#afhalen-gepland" id="bookings-pickup-link" aria-current="false">Afhalen gepland</a>
+        </nav>
         <details id="booking-editor">
-          <summary>Reservatie toevoegen of wijzigen</summary>
+          <summary class="workshop-sr-only">Reservatie toevoegen of wijzigen</summary>
           <form id="admin-booking">
             <h3 id="booking-editor-title">Nieuwe reservatie</h3>
             <WorkshopBookingFields admin />
             <div class="workshop-actions">
               <button>Opslaan</button>
-              <button type="button" class="secondary" id="admin-booking-reset">Nieuwe invoer</button>
+              <button type="button" class="secondary" id="admin-booking-reset">Sluiten</button>
             </div>
           </form>
         </details>
-        <form id="booking-search">
-          <label>Zoeken<input name="q" type="search" placeholder="Naam, gsm, e-mail, reservatienummer of label" maxlength="254" /></label>
-          <label>Status
-            <select name="status">
-              <option value="active">Actief</option><option value="history">Historisch</option><option value="">Alle reservaties</option>
-              <option value="planned">Gepland</option><option value="received">Ontvangen</option>
-              <option value="working">In onderhoud</option><option value="ready">Klaar</option>
-              <option value="collected">Afgehaald</option><option value="cancelled">Geannuleerd</option>
-            </select>
-          </label>
-          <button>Zoeken</button>
+        <form id="booking-search" class="workshop-search">
+          <div class="workshop-search-row">
+            <label><span class="workshop-sr-only">Zoeken</span><input name="q" type="search" placeholder="Naam of reservatienummer" maxlength="254" /></label>
+            <button type="submit">Zoek</button>
+          </div>
+          <details class="workshop-filter">
+            <summary>Status <span id="booking-filter-label" class="workshop-badge">Te ontvangen</span></summary>
+            <label for="booking-status-select">Status</label>
+              <select id="booking-status-select" name="status">
+                <option value="planned" selected>Te ontvangen</option><option value="pickup-scheduled">Afhalen gepland</option><option value="active">Alle actieve</option><option value="history">Historisch</option>
+                <option value="">Alle reservaties</option><option value="received">Ontvangen</option><option value="working">In onderhoud</option>
+                <option value="ready">Klaar</option><option value="collected">Afgehaald</option><option value="cancelled">Geannuleerd</option>
+              </select>
+          </details>
         </form>
         <div id="booking-results"></div>
-        <div class="workshop-actions">
+        <div id="booking-pagination" class="workshop-actions" hidden>
           <button id="booking-prev" type="button" class="secondary">Vorige</button>
           <span id="booking-page"></span>
           <button id="booking-next" type="button" class="secondary">Volgende</button>
         </div>
       </section>
-      <WorkshopPlanning />
+      <WorkshopBench />
+      <WorkshopPlanning>
+        <details class="workshop-disclosure" id="verzendingen">
+          <summary>E-mailverzendingen</summary>
+          <div class="workshop-disclosure-body">
+            <p id="outbox-message" role="status"></p>
+            <button id="outbox-refresh" type="button" class="secondary">Vernieuwen</button>
+            <div id="outbox-results"></div>
+          </div>
+        </details>
+      </WorkshopPlanning>
     </div>
   </section>
 </SiteLayout>

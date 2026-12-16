@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { availableSlots, bookingFields, brusselsTime, saveBooking } from '../src/lib/booking-server.mjs';
 import { bookingHistory, requireAdmin } from '../src/lib/admin-server.mjs';
+import { whatsAppUrl } from '../src/lib/workshop-browser.mjs';
 
 const input = {
   requestId: '4eb33593-d91b-43f9-aeec-63e6f4a987fa', name: 'Test klant', email: 'klant@example.com',
@@ -31,9 +32,25 @@ test('network retries preserve the request ID sent to the database', async () =>
   assert.deepEqual(calls[0], calls[1]);
 });
 test('availability excludes the blocked and elapsed handover slots', async () => {
-  const fetcher = async () => Response.json([{ start_at: '2027-01-08T18:00:00+00:00' }]);
+  const fetcher = async (url, options) => {
+    assert.match(url, /workshop_handover_times$/);
+    assert.equal(JSON.parse(options.body).p_day, input.dropDate);
+    return Response.json(['2027-01-08T17:00:00+00:00', '2027-01-08T17:30:00+00:00',
+      '2027-01-08T18:30:00+00:00', '2027-01-08T19:00:00+00:00']);
+  };
   const result = await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T17:29Z'));
   assert.deepEqual(result.map(slot => slot.start), ['18:30', '19:30', '20:00']);
+});
+test('custom handover slots outside the original evening window are offered', async () => {
+  const localBooking = bookingFields({ ...input, dropSlot: '12:00' });
+  assert.equal(localBooking.drop_at, '2027-01-08T11:00:00.000Z');
+  const fetcher = async () => Response.json([localBooking.drop_at]);
+  assert.deepEqual(await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T10:00Z')), [{ start: '12:00', end: '12:30' }]);
+});
+test('an absent day has no handover slots', async () => {
+  const fetcher = async () => Response.json([]);
+  const result = await availableSlots(input.dropDate, { ...config, fetcher }, new Date('2027-01-08T17:00Z'));
+  assert.deepEqual(result, []);
 });
 test('authentication without the explicit allowlist is denied', async () => {
   const fetcher = async url => Response.json(url.includes('/auth/') ? { id: input.requestId } : []);
@@ -48,4 +65,13 @@ test('server search receives the search term, filter and page', async () => {
   const page = await bookingHistory({ ...config, fetcher }, new URLSearchParams('q=SM-1050&status=history&page=2'));
   assert.equal(page.bookings.length, 25);
   assert.equal(page.hasNext, true);
+});
+
+test('WhatsApp drafts normalize Belgian and international numbers', () => {
+  const draft = whatsAppUrl('0470 00 00 00', 'Je materiaal is klaar (SM-42).');
+  assert.equal(new URL(draft).pathname, '/32470000000');
+  assert.equal(new URL(draft).searchParams.get('text'), 'Je materiaal is klaar (SM-42).');
+  assert.equal(new URL(whatsAppUrl('0033 6 12 34 56 78', 'Test')).pathname, '/33612345678');
+  assert.equal(whatsAppUrl('', 'Test'), null);
+  assert.equal(whatsAppUrl('0470', 'Test'), null);
 });

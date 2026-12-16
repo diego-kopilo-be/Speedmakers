@@ -3,6 +3,8 @@ import {
   configFromEnvironment, jsonBody, prepareResponse, requestScope, requireSameOrigin, sendError, WorkshopError,
 } from '../src/lib/workshop-server.mjs';
 
+import { tryNotificationDelivery } from '../src/lib/outbox-server.mjs';
+
 export default async function handler(req, res) {
   prepareResponse(res);
   try {
@@ -19,6 +21,7 @@ export default async function handler(req, res) {
     const input = jsonBody(req);
     if (input.website) throw new WorkshopError(400, 'Ongeldige aanvraag.');
     const result = await saveBooking(input, config, requestScope(req, 'booking', config));
+    if (!result.duplicate) await tryNotificationDelivery(config);
     return res.status(200).json(result);
   } catch (error) {
     return sendError(res, error);
