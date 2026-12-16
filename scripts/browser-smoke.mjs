@@ -212,7 +212,7 @@ try {
   await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Reservaties' }).click();
   await page.locator('#booking-search summary').click();
-  await page.getByLabel('Status', { exact: true }).selectOption('history');
+  await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('history');
   await page.locator('#booking-results summary').click();
   await page.getByText('Label 1 · Paar ski’s · Afgehaald', { exact: true }).waitFor();
 

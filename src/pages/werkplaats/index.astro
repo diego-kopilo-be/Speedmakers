@@ -69,13 +69,12 @@ const tiles = [
           </div>
           <details class="workshop-filter">
             <summary>Status <span id="booking-filter-label" class="workshop-badge">Te ontvangen</span></summary>
-            <label>Status
-              <select name="status">
+            <label for="booking-status-select">Status</label>
+              <select id="booking-status-select" name="status">
                 <option value="planned" selected>Te ontvangen</option><option value="active">Alle actieve</option><option value="history">Historisch</option>
                 <option value="">Alle reservaties</option><option value="received">Ontvangen</option><option value="working">In onderhoud</option>
                 <option value="ready">Klaar</option><option value="collected">Afgehaald</option><option value="cancelled">Geannuleerd</option>
               </select>
-            </label>
           </details>
         </form>
         <div id="booking-results"></div>
