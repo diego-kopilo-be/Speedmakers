@@ -1,5 +1,5 @@
 import {
-  bindDropSlots, bookingStatusLabels, dateFormatter, displayDateTime, pickupContactActions, request, reservationInput, timeFormatter, whatsAppUrl,
+  bindDropSlots, bookingContactDetails, bookingInternalNote, bookingStatusLabels, dateFormatter, displayDateTime, pickupContactActions, request, reservationInput, timeFormatter, whatsAppUrl,
 } from './workshop-browser.mjs';
 
 const api = '/api/workshop-admin';
@@ -124,9 +124,7 @@ function renderBooking(booking) {
     'gewenst ' + booking.due_date.split('-').reverse().join('/'),
     booking.skis + ' paar ski’s, ' + booking.snowboards + ' snowboards',
   ].join(' · ');
-  const contact = document.createElement('p');
-  contact.textContent = [booking.email, booking.phone, booking.address].filter(Boolean).join(' · ');
-  body.append(details, contact);
+  body.append(details, bookingContactDetails(booking), bookingInternalNote(booking));
   if (booking.collected_items?.length) {
     const list = document.createElement('ul');
     list.className = 'workshop-collected-items';
@@ -325,7 +323,8 @@ document.addEventListener('workshop:view', event => {
 });
 function refreshAppointments() {
   if (panel.hidden || document.hidden) return;
-  if (!document.querySelector('#reservaties').hidden && !editor.open && !results.contains(document.activeElement)) {
+  if (!document.querySelector('#reservaties').hidden && !editor.open && !results.contains(document.activeElement) &&
+      !results.querySelector('.workshop-internal-note[open] form')) {
     void loadBookings().catch(handleError);
   }
   document.dispatchEvent(new Event('workshop:refresh-appointments'));

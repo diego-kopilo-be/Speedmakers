@@ -100,3 +100,86 @@ export function pickupContactActions(booking, report) {
   }
   return actions;
 }
+
+export function bookingContactDetails(booking) {
+  const section = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'Contactgegevens';
+  section.append(summary);
+  const links = document.createElement('div');
+  links.className = 'workshop-actions';
+  const phone = booking.phone?.replace(/[^+0-9]/g, '');
+  for (const [label, href] of [[booking.phone, phone && 'tel:' + phone],
+    [booking.email, booking.email && 'mailto:' + booking.email]]) {
+    if (!href) continue;
+    const link = document.createElement('a');
+    link.textContent = label;
+    link.href = href;
+    links.append(link);
+  }
+  if (links.childElementCount) section.append(links);
+  if (booking.address) {
+    const address = document.createElement('p');
+    address.textContent = booking.address;
+    section.append(address);
+  }
+  if (section.childElementCount === 1) {
+    const empty = document.createElement('p');
+    empty.textContent = 'Geen contactgegevens beschikbaar.';
+    section.append(empty);
+  }
+  return section;
+}
+
+export function bookingInternalNote(booking) {
+  const section = document.createElement('details');
+  section.className = 'workshop-internal-note';
+  const summary = document.createElement('summary');
+  section.append(summary);
+
+  let previous = booking.internal_notes ?? '';
+  summary.textContent = previous ? 'Interne notitie bekijken' : 'Interne notitie toevoegen';
+  if (['collected', 'cancelled'].includes(booking.status)) {
+    if (!previous) return document.createDocumentFragment();
+    const text = document.createElement('p');
+    text.textContent = previous;
+    section.append(text);
+    return section;
+  }
+
+  const form = document.createElement('form');
+  const label = document.createElement('label');
+  label.textContent = 'Interne notitie';
+  const input = document.createElement('textarea');
+  input.rows = 3;
+  input.maxLength = 1000;
+  input.value = previous;
+  label.append(input);
+  const save = document.createElement('button');
+  save.textContent = 'Notitie opslaan';
+  const feedback = document.createElement('p');
+  feedback.setAttribute('role', 'status');
+  form.append(label, save, feedback);
+  section.append(form);
+
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const notes = input.value.trim();
+    save.disabled = true;
+    input.readOnly = true;
+    feedback.textContent = '';
+    try {
+      await request('/api/workshop-admin', { area: 'workbench', action: 'save-note', id: booking.id, previous, notes });
+      previous = notes;
+      input.value = notes;
+      summary.textContent = notes ? 'Interne notitie bekijken' : 'Interne notitie toevoegen';
+      feedback.textContent = 'Notitie opgeslagen.';
+    } catch (error) {
+      feedback.textContent = error.message || 'Notitie kon niet worden opgeslagen.';
+    } finally {
+      input.readOnly = false;
+      save.disabled = false;
+    }
+  };
+  return section;
+}

@@ -89,12 +89,23 @@ begin
     or jsonb_array_length(public.workshop_search_bookings('workshop-test@example.org','planned',1)) <> 1
     or (public.workshop_overview()->>'planned')::integer <> 1
     or jsonb_array_length(public.workshop_queue('workshop-test@example.org','received')->'bookings') <> 1
-    or public.workshop_queue('workshop-test@example.org','received')->'bookings'->0->>'phone' is not null then
+    or (public.workshop_queue('workshop-test@example.org','received')->'bookings'->0->>'phone') is distinct from '0470000000'
+    or (public.workshop_queue('workshop-test@example.org','received')->'bookings'->0->>'email') is distinct from 'workshop-test@example.org' then
     raise exception 'early receipt did not move from reservations to planning and work';
   end if;
   begin
     perform public.workshop_receive(another,'[{"type":"ski","label":"9100001"}]');
     raise exception 'label reused while active';
+  exception when sqlstate 'PT409' then null;
+  end;
+  perform public.workshop_set_internal_notes(booking, '', 'Controleer de bindingen');
+  if (public.workshop_queue('workshop-test@example.org','received')->'bookings'->0->>'internal_notes') is distinct from 'Controleer de bindingen'
+    or (public.workshop_search_bookings('workshop-test@example.org','received',1)->0->>'internal_notes') is distinct from 'Controleer de bindingen' then
+    raise exception 'internal note missing from admin views';
+  end if;
+  begin
+    perform public.workshop_set_internal_notes(booking, '', 'Oude versie');
+    raise exception 'stale internal note overwrote a newer note';
   exception when sqlstate 'PT409' then null;
   end;
   select id into first_item from public.booking_items where booking_id=booking and label='9100001';
@@ -144,6 +155,10 @@ begin
   if jsonb_array_length(public.workshop_search_bookings('SM-' || (mail->'payload'->>'reference'),'history',1)->0->'collected_items') is distinct from 2 then
     raise exception 'collected items missing from reservation history';
   end if;
+  perform public.workshop_notifications_admin('anonymize',booking);
+  if (select internal_notes from public.bookings where id=booking) is distinct from '' then
+    raise exception 'anonymization retained an internal note';
+  end if;
   perform public.workshop_receive(another,'[{"type":"ski","label":"9100001"}]');
   perform public.workshop_manage_planning('week-template', jsonb_build_object('sessions',jsonb_build_array(
     jsonb_build_object('start',time_a + interval '7 days','end',time_a + interval '7 days 3 hours'),
@@ -157,7 +172,8 @@ do $$
 begin
   if has_table_privilege('anon','public.bookings','SELECT') or has_table_privilege('authenticated','public.booking_items','SELECT')
     or has_function_privilege('anon','public.workshop_create_booking(jsonb,uuid,text)','EXECUTE')
-    or has_function_privilege('authenticated','public.workshop_overview()','EXECUTE') then
+    or has_function_privilege('authenticated','public.workshop_overview()','EXECUTE')
+    or has_function_privilege('authenticated','public.workshop_set_internal_notes(uuid,text,text)','EXECUTE') then
     raise exception 'A privileged workshop table or procedure is accessible from the browser';
   end if;
 end $$;

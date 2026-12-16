@@ -1,4 +1,4 @@
-import { bookingStatusLabels, displayDateTime, pickupContactActions, request } from './workshop-browser.mjs';
+import { bookingContactDetails, bookingInternalNote, bookingStatusLabels, displayDateTime, pickupContactActions, request } from './workshop-browser.mjs';
 
 const api = '/api/workshop-admin';
 const queue = document.querySelector('#bench-list');
@@ -136,6 +136,7 @@ function renderBooking(booking, suggestions) {
   body.className = 'workshop-disclosure-body';
   body.append(element('p', 'Gewenst ' + booking.due_date.split('-').reverse().join('/')));
   if (booking.notes) body.append(element('p', booking.notes));
+  body.append(bookingContactDetails(booking), bookingInternalNote(booking));
   const options = document.createElement('details');
   options.append(element('summary', 'Meer opties'), button(booking.priority ? 'Prioriteit verwijderen' : 'Voorrang geven', async () => {
     await request(api, { area: 'planning', action: 'priority', id: booking.id, priority: booking.priority ? 0 : 1 });

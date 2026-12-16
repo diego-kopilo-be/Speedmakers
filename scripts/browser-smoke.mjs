@@ -76,6 +76,12 @@ try {
         return route.fulfill({ json: { signedIn: true } });
       }
       if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
+      if (data.action === 'save-note') {
+        assert.equal(data.id, readyBooking.id);
+        assert.equal(data.previous, readyBooking.internal_notes ?? '');
+        readyBooking.internal_notes = data.notes;
+        return route.fulfill({ json: { saved: true } });
+      }
       if (data.action === 'search-bookings') {
         return route.fulfill({ json: { bookings: allBookings.filter(row => data.status === 'active' || (data.status === 'history' && row.status === 'collected') ||
           (data.status === 'pickup-scheduled' && row.status === 'ready' && row.pickup_at) || row.status === data.status), hasNext: false } });
@@ -137,6 +143,16 @@ try {
   await page.getByRole('link', { name: /Afhalen gepland/ }).click();
   await page.getByRole('heading', { name: 'Afhalen gepland' }).waitFor();
   await page.locator('#booking-results').getByText(/Afhalen ·/).waitFor();
+  const pickupCard = page.locator('#booking-results').locator('details').first();
+  await pickupCard.locator(':scope > summary').click();
+  await pickupCard.getByText('Contactgegevens', { exact: true }).click();
+  assert.equal(await pickupCard.getByRole('link', { name: '0470000000' }).getAttribute('href'), 'tel:0470000000');
+  assert.equal(await pickupCard.getByRole('link', { name: 'test@example.test' }).getAttribute('href'), 'mailto:test@example.test');
+  await pickupCard.getByText('Interne notitie toevoegen', { exact: true }).click();
+  await pickupCard.getByRole('textbox', { name: 'Interne notitie' }).fill('Controleer de bindingen');
+  await pickupCard.getByRole('button', { name: 'Notitie opslaan' }).click();
+  await pickupCard.getByText('Notitie opgeslagen.', { exact: true }).waitFor();
+  assert.equal(readyBooking.internal_notes, 'Controleer de bindingen');
   assert.equal(await page.locator('#booking-results').getByText('Mobiele klant', { exact: true }).count(), 0);
   await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Instellingen' }).click();

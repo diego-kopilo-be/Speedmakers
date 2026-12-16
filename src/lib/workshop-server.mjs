@@ -21,6 +21,7 @@ const messages = {
   delivery_review: 'Controleer in Resend of deze e-mail al is afgeleverd.',
   delivery_in_progress: 'Er wordt een e-mail verwerkt. Probeer het zo meteen opnieuw.',
   booking_not_closed: 'Anonimiseer alleen afgehaalde of geannuleerde reservaties.',
+  internal_notes_changed: 'Deze reservatie of notitie is intussen gewijzigd. Kopieer je tekst en herlaad de pagina.',
   booking_closed: 'Deze reservatie is afgesloten.',
   booking_received: 'Het materiaal is al ontvangen. Gebruik de werkplaats om het op te volgen.',
 };

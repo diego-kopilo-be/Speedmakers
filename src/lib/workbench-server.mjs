@@ -21,6 +21,13 @@ function optionalText(value, length) {
 }
 
 export async function changeWorkbench(input, config) {
+  if (input.action === 'save-note') {
+    if (!uuidPattern.test(input.id) || typeof input.previous !== 'string' || typeof input.notes !== 'string' ||
+        input.previous.length > 2000 || input.notes.length > 1000) {
+      throw new WorkshopError(422, 'Controleer de interne notitie. Gebruik maximaal 1000 tekens.');
+    }
+    return rpc('workshop_set_internal_notes', { p_id: input.id, p_previous: input.previous, p_notes: input.notes.trim() }, config);
+  }
   if (input.action === 'receive' && uuidPattern.test(input.id) && Array.isArray(input.items) && input.items.length <= 200) {
     let details;
     try {
