@@ -34,7 +34,7 @@ test('network retries preserve the request ID sent to the database', async () =>
 test('availability excludes the blocked and elapsed handover slots', async () => {
   const fetcher = async (url, options) => {
     assert.match(url, /workshop_handover_times$/);
-    assert.equal(JSON.parse(options.body).p_date, input.dropDate);
+    assert.equal(JSON.parse(options.body).p_day, input.dropDate);
     return Response.json(['2027-01-08T17:00:00+00:00', '2027-01-08T17:30:00+00:00',
       '2027-01-08T18:30:00+00:00', '2027-01-08T19:00:00+00:00']);
   };
