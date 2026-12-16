@@ -61,3 +61,12 @@ export function bindDropSlots(form, { publicForm = false, onError = () => {} } =
   drop.addEventListener('change', () => { onError(''); void populate(); });
   return populate;
 }
+
+export function whatsAppUrl(phone, message) {
+  const number = typeof phone === 'string' ? phone.trim() : '';
+  const digits = number.replace(/\D/g, '');
+  const international = digits.startsWith('00') ? digits.slice(2) :
+    number.startsWith('+') ? digits : digits.startsWith('0') ? '32' + digits.slice(1) : '';
+  return /^[1-9]\d{7,14}$/.test(international)
+    ? 'https://wa.me/' + international + '?text=' + encodeURIComponent(message) : null;
+}

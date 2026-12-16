@@ -318,3 +318,17 @@
 }
 
 .workshop-collected-items { margin-block: .35rem; padding-left: 1.2rem; color: var(--muted); }
+
+.workshop-contact-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .35rem .7rem;
+  color: #16482d;
+  background: #e6f4eb;
+  border: 1px solid #6f9d80;
+  border-radius: .45rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.workshop-contact-action:hover { text-decoration: underline; }

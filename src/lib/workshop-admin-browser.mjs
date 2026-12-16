@@ -1,5 +1,5 @@
 import {
-  bindDropSlots, bookingStatusLabels, dateFormatter, displayDateTime, request, reservationInput, timeFormatter,
+  bindDropSlots, bookingStatusLabels, dateFormatter, displayDateTime, request, reservationInput, timeFormatter, whatsAppUrl,
 } from './workshop-browser.mjs';
 
 const api = '/api/workshop-admin';
@@ -126,13 +126,11 @@ function renderBooking(booking) {
     }));
   }
   if (booking.phone) {
-    const dialing = booking.phone.replace(/\D/g, '');
-    const international = dialing.startsWith('00') ? dialing.slice(2) :
-      booking.phone.startsWith('+') ? dialing : dialing.startsWith('0') ? '32' + dialing.slice(1) : '';
-    if (international) {
+    const url = whatsAppUrl(booking.phone,
+      'Dag ' + booking.name + ', even een bericht over je Speedmakers-reservatie SM-' + booking.reference_number + '.');
+    if (url) {
       const link = document.createElement('a');
-      link.href = 'https://wa.me/' + international + '?text=' +
-        encodeURIComponent('Dag ' + booking.name + ', even een bericht over je Speedmakers-reservatie SM-' + booking.reference_number + '.');
+      link.href = url;
       link.rel = 'noopener noreferrer';
       link.target = '_blank';
       link.textContent = 'WhatsApp';

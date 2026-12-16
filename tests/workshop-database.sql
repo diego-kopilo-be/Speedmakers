@@ -76,7 +76,8 @@ begin
   if not (public.workshop_forecast(time_a)->'jobs' ? booking::text)
     or jsonb_array_length(public.workshop_search_bookings('workshop-test@example.org','planned',1)) <> 1
     or (public.workshop_overview()->>'planned')::integer <> 1
-    or jsonb_array_length(public.workshop_queue('workshop-test@example.org','received')->'bookings') <> 1 then
+    or jsonb_array_length(public.workshop_queue('workshop-test@example.org','received')->'bookings') <> 1
+    or public.workshop_queue('workshop-test@example.org','received')->'bookings'->0->>'phone' is not null then
     raise exception 'early receipt did not move from reservations to planning and work';
   end if;
   begin
@@ -96,7 +97,8 @@ begin
   end if;
   if public.workshop_item_status(second_item,'ready') <> 'ready' then raise exception 'booking did not become ready'; end if;
   if jsonb_array_length(public.workshop_queue('workshop-test@example.org','ready')->'bookings') <> 1
-    or (public.workshop_overview()->>'ready_pickups')::integer <> 1 then
+    or (public.workshop_overview()->>'ready_pickups')::integer <> 1
+    or (public.workshop_queue('workshop-test@example.org','ready')->'bookings'->0->>'phone') is distinct from '0470000000' then
     raise exception 'ready booking missing from pickup queue';
   end if;
   begin

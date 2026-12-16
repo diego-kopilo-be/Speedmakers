@@ -185,6 +185,7 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const working = bench.getByRole('button', { name: 'In onderhoud', exact: true });
   assert.equal(await working.getAttribute('data-status'), 'working');
+  assert.equal(await bench.getByRole('link', { name: 'Stuur WhatsApp' }).count(), 0);
   assert.equal(await bench.locator('.workshop-item button:visible').count(), 1);
   await working.click();
   await bench.locator('.workshop-item .workshop-badge[data-status="working"]').waitFor();
@@ -202,6 +203,10 @@ try {
   await bench.getByText('Geen open reservaties gevonden.').waitFor();
   await bench.getByRole('link', { name: 'Klaar voor afhaling', exact: true }).click();
   await bench.getByText('Mobiele klant', { exact: true }).click();
+  const whatsapp = bench.getByRole('link', { name: 'Stuur WhatsApp' });
+  const draft = new URL(await whatsapp.getAttribute('href'));
+  assert.equal(draft.pathname, '/32470000000');
+  assert.match(draft.searchParams.get('text'), /klaar om af te halen \(SM-42\)/);
   await bench.getByRole('button', { name: 'Afgehaald', exact: true }).click();
   await bench.getByText('Mobiele klant', { exact: true }).waitFor({ state: 'hidden' });
   await page.getByRole('link', { name: 'Overzicht' }).click();
