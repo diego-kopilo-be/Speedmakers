@@ -1,5 +1,5 @@
 import {
-  bindDropSlots, bookingStatusLabels, dateFormatter, displayDateTime, request, reservationInput, timeFormatter,
+  bindDropSlots, bookingContactDetails, bookingInternalNote, bookingStatusLabels, dateFormatter, displayDateTime, pickupContactActions, request, reservationInput, timeFormatter, whatsAppUrl,
 } from './workshop-browser.mjs';
 
 const api = '/api/workshop-admin';
@@ -13,6 +13,50 @@ const prev = document.querySelector('#booking-prev');
 const next = document.querySelector('#booking-next');
 const results = document.querySelector('#booking-results');
 const populate = bindDropSlots(form);
+const logout = document.querySelector('#workshop-logout');
+const back = document.querySelector('#workshop-back');
+const views = [...panel.querySelectorAll('[data-workshop-view]')];
+
+function setBookingView(filter) {
+  search.elements.status.value = filter;
+  document.querySelector('#booking-filter-label').textContent = search.elements.status.selectedOptions[0].textContent;
+  const pickup = filter === 'pickup-scheduled';
+  document.querySelector('#booking-view-title').textContent = pickup ? 'Afhalen gepland' : 'Reservaties';
+  document.querySelector('#bookings-drop-link').setAttribute('aria-current', String(filter === 'planned'));
+  document.querySelector('#bookings-pickup-link').setAttribute('aria-current', String(pickup));
+  document.querySelector('#booking-new').hidden = pickup;
+}
+
+function showView(focus = false, notify = false) {
+  const stage = [...document.querySelectorAll('#werkvoorraad [data-stage]')].some(link => link.hash === location.hash);
+  const view = views.find(section => '#' + section.id === location.hash) ||
+    (location.hash === '#afhalen-gepland' ? document.querySelector('#reservaties') :
+      stage ? document.querySelector('#werkvoorraad') :
+      location.hash === '#verzendingen' ? document.querySelector('#instellingen') : views[0]);
+  for (const section of views) section.hidden = section !== view;
+  back.hidden = view.id === 'overzicht';
+  if (notify && view.id === 'reservaties') {
+    search.reset();
+    setBookingView(location.hash === '#afhalen-gepland' ? 'pickup-scheduled' : 'planned');
+    page = 1;
+    editor.open = false;
+  }
+  if (location.hash === '#verzendingen') document.querySelector('#verzendingen').open = true;
+  if (focus && !panel.hidden) {
+    view.querySelector('h2').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+  if (notify && !panel.hidden) document.dispatchEvent(new CustomEvent('workshop:view', { detail: view.id }));
+}
+
+window.addEventListener('hashchange', () => showView(true, true));
+for (const link of document.querySelectorAll('#bookings-drop-link, #bookings-pickup-link')) {
+  link.addEventListener('click', event => {
+    if (link.hash !== location.hash) return;
+    event.preventDefault();
+    showView(true, true);
+  });
+}
 let page = 1;
 let editing = null;
 let requestId = crypto.randomUUID();
@@ -24,6 +68,7 @@ function report(message = '') {
 function handleError(error) {
   if (error.status === 401) {
     panel.hidden = true;
+    logout.hidden = true;
     results.replaceChildren();
     document.dispatchEvent(new Event('workshop:signed-out'));
     resetEditor();
@@ -50,24 +95,50 @@ function action(label, run) {
 }
 
 function renderBooking(booking) {
-  const card = document.createElement('article');
-  card.className = 'workshop-card';
-  const heading = document.createElement('h3');
-  heading.textContent = 'SM-' + booking.reference_number + ' · ' + booking.name;
+  const card = document.createElement('details');
+  card.dataset.booking = booking.id;
+  card.className = 'workshop-disclosure workshop-record';
+  const summary = document.createElement('summary');
+  const title = document.createElement('span');
+  title.className = 'workshop-record-title';
+  const name = document.createElement('strong');
+  name.textContent = booking.name;
+  const reference = document.createElement('small');
+  reference.textContent = 'SM-' + booking.reference_number;
+  title.append(name, reference);
+  if (booking.status === 'ready' && booking.pickup_at) {
+    const appointment = document.createElement('small');
+    appointment.textContent = 'Afhalen · ' + displayDateTime.format(new Date(booking.pickup_at));
+    title.append(appointment);
+  }
+  const badge = document.createElement('span');
+  badge.className = 'workshop-badge';
+  badge.dataset.status = booking.status;
+  badge.textContent = bookingStatusLabels[booking.status];
+  summary.append(title, badge);
+  const body = document.createElement('div');
+  body.className = 'workshop-disclosure-body';
   const details = document.createElement('p');
   details.textContent = [
-    bookingStatusLabels[booking.status],
     displayDateTime.format(new Date(booking.drop_at)),
     'gewenst ' + booking.due_date.split('-').reverse().join('/'),
     booking.skis + ' paar ski’s, ' + booking.snowboards + ' snowboards',
   ].join(' · ');
-  const contact = document.createElement('p');
-  contact.textContent = [booking.email, booking.phone, booking.address].filter(Boolean).join(' · ');
-  card.append(heading, details, contact);
+  body.append(details, bookingContactDetails(booking), bookingInternalNote(booking));
+  if (booking.collected_items?.length) {
+    const list = document.createElement('ul');
+    list.className = 'workshop-collected-items';
+    for (const material of booking.collected_items) {
+      const entry = document.createElement('li');
+      entry.textContent = 'Label ' + material.label + ' · ' + (material.type === 'ski' ? 'Paar ski’s' : 'Snowboard') + ' · Afgehaald';
+      list.append(entry);
+    }
+    body.append(list);
+  }
   if (booking.notes) {
     const notes = document.createElement('p');
     notes.textContent = booking.notes;
-    card.append(notes);
+    body.append(notes);
   }
   const actions = document.createElement('div');
   actions.className = 'workshop-actions';
@@ -82,15 +153,49 @@ function renderBooking(booking) {
       report('Reservatie geannuleerd.');
     }));
   }
-  card.append(actions);
+  if (booking.status === 'ready') actions.append(...pickupContactActions(booking, report));
+  if (booking.phone) {
+    const url = booking.status === 'ready' ? null : whatsAppUrl(booking.phone,
+      'Dag ' + booking.name + ', even een bericht over je Speedmakers-reservatie SM-' + booking.reference_number + '.');
+    if (url) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.rel = 'noopener noreferrer';
+      link.target = '_blank';
+      link.textContent = 'WhatsApp';
+      actions.append(link);
+    }
+    actions.append(action('Statuslink intrekken', async () => {
+      if (!confirm('De persoonlijke statuslink van SM-' + booking.reference_number + ' intrekken?')) return;
+      await request(api, { area: 'communications', action: 'revoke', id: booking.id });
+      await loadBookings();
+      report('Statuslink ingetrokken.');
+    }));
+  }
+  if (booking.phone && ['collected', 'cancelled'].includes(booking.status)) {
+    actions.append(action('Anonimiseren', async () => {
+      if (!confirm('De persoonsgegevens van SM-' + booking.reference_number + ' definitief verwijderen?')) return;
+      await request(api, { area: 'communications', action: 'anonymize', id: booking.id });
+      await loadBookings();
+      report('Persoonsgegevens verwijderd.');
+    }));
+  }
+  body.append(actions);
+  card.append(summary, body);
   return card;
 }
 
+let bookingListRequest = 0;
 async function loadBookings() {
-  const params = new URLSearchParams(new FormData(search));
-  params.set('page', String(page));
-  const result = await request(api + '?' + params);
-  const items = result.bookings.map(renderBooking);
+  const current = ++bookingListRequest;
+  const result = await request(api, { ...Object.fromEntries(new FormData(search)), action: 'search-bookings', page });
+  if (current !== bookingListRequest) return;
+  const expanded = new Set([...results.querySelectorAll('details[data-booking][open]')].map(card => card.dataset.booking));
+  const items = result.bookings.map(booking => {
+    const card = renderBooking(booking);
+    card.open = expanded.has(booking.id);
+    return card;
+  });
   if (!items.length) {
     const empty = document.createElement('p');
     empty.textContent = 'Geen reservaties gevonden.';
@@ -100,6 +205,7 @@ async function loadBookings() {
   document.querySelector('#booking-page').textContent = 'Pagina ' + page;
   prev.disabled = page === 1;
   next.disabled = !result.hasNext;
+  document.querySelector('#booking-pagination').hidden = page === 1 && !result.hasNext;
 }
 
 function editBooking(booking) {
@@ -113,6 +219,8 @@ function editBooking(booking) {
   for (const [field, value] of Object.entries(values)) form.elements.namedItem(field).value = value ?? '';
   void populate(timeFormatter.format(drop));
   document.querySelector('#booking-editor-title').textContent = 'Reservatie SM-' + booking.reference_number;
+  const extra = form.querySelector('details');
+  if (extra) extra.open = Boolean(booking.address || booking.notes);
   editor.open = true;
   editor.scrollIntoView();
   form.elements.namedItem('name').focus();
@@ -120,6 +228,8 @@ function editBooking(booking) {
 
 function resetEditor() {
   form.reset();
+  const extra = form.querySelector('details');
+  if (extra) extra.open = false;
   void populate();
   editing = null;
   requestId = crypto.randomUUID();
@@ -127,9 +237,12 @@ function resetEditor() {
 }
 
 async function showPanel() {
+  setBookingView(location.hash === '#afhalen-gepland' ? 'pickup-scheduled' : 'planned');
   await loadBookings();
   login.hidden = true;
   panel.hidden = false;
+  logout.hidden = false;
+  showView(Boolean(location.hash));
   document.dispatchEvent(new Event('workshop:signed-in'));
   report();
 }
@@ -149,7 +262,7 @@ login.addEventListener('submit', async event => {
   }
 });
 
-document.querySelector('#workshop-logout').addEventListener('click', async () => {
+logout.addEventListener('click', async () => {
   try {
     await request(api, { action: 'logout' });
   } catch (error) {
@@ -157,8 +270,11 @@ document.querySelector('#workshop-logout').addEventListener('click', async () =>
   } finally {
     results.replaceChildren();
     resetEditor();
+    editor.open = false;
     panel.hidden = true;
+    logout.hidden = true;
     login.hidden = false;
+    document.dispatchEvent(new Event('workshop:signed-out'));
   }
 });
 
@@ -181,7 +297,20 @@ form.addEventListener('submit', async event => {
   }
 });
 
-document.querySelector('#admin-booking-reset').addEventListener('click', resetEditor);
+document.querySelector('#booking-new').addEventListener('click', () => {
+  resetEditor();
+  editor.open = true;
+  form.elements.namedItem('name').focus();
+});
+document.querySelector('#admin-booking-reset').addEventListener('click', () => {
+  resetEditor();
+  editor.open = false;
+  document.querySelector('#booking-new').focus();
+});
+search.elements.status.addEventListener('change', () => {
+  setBookingView(search.elements.status.value);
+  search.requestSubmit();
+});
 search.addEventListener('submit', event => {
   event.preventDefault();
   page = 1;
@@ -189,7 +318,63 @@ search.addEventListener('submit', event => {
 });
 prev.addEventListener('click', () => { page--; loadBookings().catch(handleError); });
 next.addEventListener('click', () => { page++; loadBookings().catch(handleError); });
+document.addEventListener('workshop:view', event => {
+  if (event.detail === 'reservaties') void loadBookings().catch(handleError);
+});
+function refreshAppointments() {
+  if (panel.hidden || document.hidden) return;
+  if (!document.querySelector('#reservaties').hidden && !editor.open && !results.contains(document.activeElement) &&
+      !results.querySelector('.workshop-internal-note[open] form')) {
+    void loadBookings().catch(handleError);
+  }
+  document.dispatchEvent(new Event('workshop:refresh-appointments'));
+}
+document.addEventListener('visibilitychange', refreshAppointments);
+window.addEventListener('focus', refreshAppointments);
+window.setInterval(refreshAppointments, 30000);
+
 showPanel().catch(error => {
   handleError(error);
   if (error.status === 401) report();
 });
+
+const outbox = document.querySelector('#outbox-results');
+const outboxFeedback = document.querySelector('#outbox-message');
+const notificationLabels = { booked: 'Reservatiebevestiging', ready: 'Materiaal klaar', pickup: 'Afhaalbevestiging' };
+const deliveryLabels = { pending: 'In wachtrij', sent: 'Verzonden', failed: 'Mislukt' };
+
+async function loadOutbox() {
+  outboxFeedback.textContent = '';
+  try {
+    const events = await request(api + '?notifications=1');
+    const cards = events.map(event => {
+      const card = document.createElement('article');
+      card.className = 'workshop-card';
+      const text = document.createElement('p');
+      text.textContent = 'SM-' + event.reference_number + ' · ' + notificationLabels[event.kind] + ' · ' +
+        (event.last_error === 'superseded' ? 'Vervallen' : deliveryLabels[event.status]) + ' · ' + event.attempts + ' poging(en) · ' +
+        displayDateTime.format(new Date(event.sent_at || event.created_at));
+      card.append(text);
+      if (event.status === 'failed' && event.last_error === 'invalid') {
+        card.append(action('Opnieuw proberen', async () => {
+          await request(api, { area: 'communications', action: 'retry', id: event.id });
+          await loadOutbox();
+        }));
+      } else if (event.last_error === 'review') {
+        const review = document.createElement('p');
+        review.textContent = 'Controleer de afleverstatus in Resend.';
+        card.append(review);
+      }
+      return card;
+    });
+    if (!cards.length) outboxFeedback.textContent = 'Er zijn nog geen verzendingen.';
+    outbox.replaceChildren(...cards);
+  } catch (error) {
+    outboxFeedback.textContent = error.message;
+  }
+}
+document.querySelector('#outbox-refresh').addEventListener('click', loadOutbox);
+document.querySelector('#verzendingen').addEventListener('toggle', event => {
+  if (event.currentTarget.open && !panel.hidden) void loadOutbox();
+});
+document.addEventListener('workshop:signed-out', () => { outbox.replaceChildren(); outboxFeedback.textContent = ''; });

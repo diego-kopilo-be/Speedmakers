@@ -1,14 +1,52 @@
-<section id="planning">
-  <h2>Weekplanning</h2>
-  <form id="workshop-week">
-    <label>Datum in de week<input name="week" type="date" required /></label>
-    <button>Toon week</button>
-  </form>
+<section id="planning" data-workshop-view hidden>
+  <h2 tabindex="-1">Planning</h2>
+  <div id="planning-work"></div>
+  <h3 class="workshop-week-heading">Brengen en ophalen</h3>
+  <div class="workshop-week-nav">
+    <button type="button" class="secondary" data-week-step="-1" aria-label="Vorige week">←</button>
+    <strong id="planning-range"></strong>
+    <button type="button" class="secondary" data-week-step="1" aria-label="Volgende week">→</button>
+  </div>
   <p id="planning-message" role="status"></p>
+  <div id="planning-days" class="workshop-calendar-days" aria-label="Dag kiezen"></div>
+  <div id="planning-calendar" class="workshop-calendar" hidden>
+    <div class="workshop-section-heading">
+      <h3 id="planning-day-title"></h3>
+      <button id="planning-absence" class="secondary" type="button" aria-pressed="false">Afwezig</button>
+    </div>
+    <p id="planning-absent-note" hidden>Afwezig. Geen onderhoud, afleveringen of afhalingen.</p>
+    <ul id="planning-absence-conflicts" hidden></ul>
+    <div id="planning-periods" class="workshop-calendar-periods" aria-label="Dagdeel kiezen">
+      <button type="button" class="secondary" data-period="early">Vroeg</button>
+      <button type="button" class="secondary" data-period="morning">Ochtend</button>
+      <button type="button" class="secondary" data-period="afternoon">Middag</button>
+      <button type="button" class="secondary" data-period="evening">Avond</button>
+    </div>
+    <div id="planning-slots" class="workshop-calendar-slots" aria-label="Aflever- en afhaalmomenten van 30 minuten"></div>
+  </div>
+  <details id="planning-options" class="workshop-disclosure">
+    <summary>Andere week kiezen</summary>
+    <form id="workshop-week">
+      <label>Datum<input name="week" type="date" required /></label>
+      <button>Toon week</button>
+    </form>
+  </details>
+  <h3 class="workshop-week-heading">Onderhoudscapaciteit</h3>
   <p id="planning-summary"></p>
-  <ul id="planning-late"></ul>
-  <details>
-    <summary>Week invullen met standaarduren</summary>
+  <details class="workshop-disclosure">
+    <summary>Werkuren per dag</summary>
+    <ul id="planning-sessions"></ul>
+    <form id="planning-session-form">
+      <div class="workshop-grid">
+        <label>Werkdag<input name="date" type="date" required /></label>
+        <label>Van<input name="start" type="time" step="1800" required /></label>
+        <label>Tot<input name="end" type="time" step="1800" required /></label>
+      </div>
+      <button>Werkuren toevoegen</button>
+    </form>
+  </details>
+  <details class="workshop-disclosure">
+    <summary>Standaardweek invullen</summary>
     <form id="planning-template">
       <label>Capaciteit
         <select name="pattern"><option value="normal">Normaal · 22 stuks</option><option value="exceptional">Uitzonderlijk · 26 stuks</option></select>
@@ -24,28 +62,15 @@
       <button>Week invullen</button>
     </form>
   </details>
-  <h3>Onderhoudsmomenten</h3>
-  <div id="planning-sessions"></div>
-  <form id="planning-session-form">
-    <div class="workshop-grid">
-      <label>Datum<input name="date" type="date" required /></label>
-      <label>Start<input name="start" type="time" step="1800" required /></label>
-      <label>Einde<input name="end" type="time" step="1800" required /></label>
-    </div>
-    <button>Sessie opslaan</button>
-  </form>
-  <h3 id="instellingen">Aflever- en afhaalmomenten blokkeren</h3>
-  <form id="planning-block-form">
-    <div class="workshop-grid">
-      <label>Datum<input name="date" type="date" required /></label>
-      <label>Tijdslot<select name="start"><option value="">Volledige dag</option></select></label>
-    </div>
-    <div class="workshop-actions">
-      <button value="block">Blokkeren</button>
-      <button value="unblock" class="secondary">Deblokkeren</button>
-    </div>
-  </form>
-  <ul id="planning-blocks"></ul>
+  <details class="workshop-disclosure">
+    <summary>Werkvolgorde en verwachte klaar-datum</summary>
+    <ul id="planning-forecast"></ul>
+  </details>
+  <ul id="planning-late"></ul>
+</section>
+<section id="instellingen" data-workshop-view hidden>
+  <h2 tabindex="-1">Instellingen</h2>
+  <slot />
 </section>
 <script>
   import '../lib/workshop-planning-browser.mjs';

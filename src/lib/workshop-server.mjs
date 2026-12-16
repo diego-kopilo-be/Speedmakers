@@ -10,19 +10,26 @@ export class WorkshopError extends Error {
 const messages = {
   slot_unavailable: 'Dit tijdslot is niet meer beschikbaar. Kies een ander moment.',
   request_conflict: 'Deze aanvraag is al verwerkt. Start een nieuwe reservatie om verder te gaan.',
+  day_absent: 'Hef de afwezigheid van deze dag op om de werkblokken te wijzigen.',
   invalid_session: 'Kies geldige onderhoudsuren in blokken van 30 minuten.',
   overlapping_session: 'Dit onderhoudsmoment overlapt met een bestaande sessie.',
   duplicate_label: 'Dit materiaallabel is al actief. Kies een vrij label.',
   invalid_items: 'Controleer de ontvangen materiaalaantallen en labels.',
   invalid_status: 'Die statuswijziging is niet mogelijk. Vernieuw de werkvoorraad.',
+  status_unavailable: 'Deze persoonlijke link is ongeldig of verlopen.',
+  not_ready: 'Je materiaal is nog niet klaar om af te halen.',
+  delivery_review: 'Controleer in Resend of deze e-mail al is afgeleverd.',
+  delivery_in_progress: 'Er wordt een e-mail verwerkt. Probeer het zo meteen opnieuw.',
+  booking_not_closed: 'Anonimiseer alleen afgehaalde of geannuleerde reservaties.',
+  internal_notes_changed: 'Deze reservatie of notitie is intussen gewijzigd. Kopieer je tekst en herlaad de pagina.',
   booking_closed: 'Deze reservatie is afgesloten.',
   booking_received: 'Het materiaal is al ontvangen. Gebruik de werkplaats om het op te volgen.',
 };
 
 export function configFromEnvironment() {
   const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, SUPABASE_PUBLISHABLE_KEY: publishableKey,
-    WORKSHOP_RATE_SECRET: rateSecret } = process.env;
-  return { url, key, publishableKey, rateSecret };
+    WORKSHOP_RATE_SECRET: rateSecret, WORKSHOP_STATUS_SECRET: statusSecret, APP_BASE_URL: appBaseUrl } = process.env;
+  return { url, key, publishableKey, rateSecret, statusSecret, appBaseUrl };
 }
 
 export async function supabase(path, config, options = {}) {
@@ -66,7 +73,7 @@ export function prepareResponse(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
 }
 
-export function jsonBody(req) {
+export function jsonBody(req, maximumLength = 16000) {
   if (!/^application\/json(?:\s*;|$)/i.test(String(req.headers['content-type']))) {
     throw new WorkshopError(415, 'Stuur de gegevens als JSON.');
   }
@@ -76,7 +83,7 @@ export function jsonBody(req) {
   } catch {
     throw new WorkshopError(400, 'Ongeldige aanvraag.');
   }
-  if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 16000) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > maximumLength) {
     throw new WorkshopError(400, 'Ongeldige aanvraag.');
   }
   return body;

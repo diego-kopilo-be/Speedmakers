@@ -1,3 +1,4 @@
+import { attachPickupUrls } from './status-server.mjs';
 import { uuidPattern } from './booking-server.mjs';
 import { receive } from './workbench.mjs';
 import { rpc, WorkshopError } from './workshop-server.mjs';
@@ -6,9 +7,11 @@ export function readOverview(config) {
   return rpc('workshop_overview', {}, config);
 }
 
-export function readQueue(query, config) {
-  if (query.length > 254) throw new WorkshopError(422, 'Zoek op naam, reservatienummer of materiaallabel.');
-  return rpc('workshop_queue', { p_query: query.trim() }, config);
+export async function readQueue(query, config, stage = 'all') {
+  if (typeof query !== 'string' || query.length > 254) throw new WorkshopError(422, 'Zoek op naam, reservatienummer of materiaallabel.');
+  if (!['all', 'received', 'working', 'ready'].includes(stage)) throw new WorkshopError(422, 'Kies een geldige werkplaatsstatus.');
+  const result = await rpc('workshop_queue', { p_query: query.trim(), p_stage: stage }, config);
+  return { ...result, bookings: await attachPickupUrls(result.bookings, config) };
 }
 
 function optionalText(value, length) {
@@ -18,6 +21,13 @@ function optionalText(value, length) {
 }
 
 export async function changeWorkbench(input, config) {
+  if (input.action === 'save-note') {
+    if (!uuidPattern.test(input.id) || typeof input.previous !== 'string' || typeof input.notes !== 'string' ||
+        input.previous.length > 2000 || input.notes.length > 1000) {
+      throw new WorkshopError(422, 'Controleer de interne notitie. Gebruik maximaal 1000 tekens.');
+    }
+    return rpc('workshop_set_internal_notes', { p_id: input.id, p_previous: input.previous, p_notes: input.notes.trim() }, config);
+  }
   if (input.action === 'receive' && uuidPattern.test(input.id) && Array.isArray(input.items) && input.items.length <= 200) {
     let details;
     try {
