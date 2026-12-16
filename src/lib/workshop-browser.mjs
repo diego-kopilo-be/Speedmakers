@@ -102,10 +102,10 @@ export function pickupContactActions(booking, report) {
 }
 
 export function bookingContactDetails(booking) {
-  const section = document.createElement('details');
-  const summary = document.createElement('summary');
-  summary.textContent = 'Contactgegevens';
-  section.append(summary);
+  const section = document.createElement('section');
+  const heading = document.createElement('strong');
+  heading.textContent = 'Contactgegevens';
+  section.append(heading);
   const links = document.createElement('div');
   links.className = 'workshop-actions';
   const phone = booking.phone?.replace(/[^+0-9]/g, '');
