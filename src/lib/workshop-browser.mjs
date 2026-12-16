@@ -70,3 +70,37 @@ export function whatsAppUrl(phone, message) {
   return /^[1-9]\d{7,14}$/.test(international)
     ? 'https://wa.me/' + international + '?text=' + encodeURIComponent(message) : null;
 }
+
+export function pickupContactActions(booking, report) {
+  const opening = 'Dag ' + booking.name + ', je materiaal bij Speedmakers is klaar om af te halen (SM-' +
+    booking.reference_number + ').';
+  const actions = [];
+  const whatsapp = whatsAppUrl(booking.phone, booking.pickup_url ?
+    opening + '\n\nKies je datum en tijdslot: ' + booking.pickup_url :
+    opening + ' Laat gerust weten wanneer je langskomt.');
+  if (whatsapp) {
+    const link = document.createElement('a');
+    link.className = 'workshop-contact-action';
+    link.href = whatsapp;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Stuur WhatsApp';
+    actions.push(link);
+  }
+  if (booking.pickup_url) {
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'secondary';
+    copy.textContent = 'Kopieer afhaallink';
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(booking.pickup_url);
+        report('Afhaallink gekopieerd.');
+      } catch {
+        report('De afhaallink kon niet worden gekopieerd.');
+      }
+    };
+    actions.push(copy);
+  }
+  return actions;
+}

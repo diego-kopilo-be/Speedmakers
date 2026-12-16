@@ -1,4 +1,4 @@
-import { bookingStatusLabels, displayDateTime, request, whatsAppUrl } from './workshop-browser.mjs';
+import { bookingStatusLabels, displayDateTime, pickupContactActions, request } from './workshop-browser.mjs';
 
 const api = '/api/workshop-admin';
 const queue = document.querySelector('#bench-list');
@@ -174,17 +174,10 @@ function renderBooking(booking, suggestions) {
     body.append(row);
   }
   if (booking.status === 'ready') {
-    const url = whatsAppUrl(booking.phone, 'Dag ' + booking.name +
-      ', je materiaal bij Speedmakers is klaar om af te halen (SM-' + booking.reference_number +
-      '). Laat gerust weten wanneer je langskomt.');
-    if (url) {
-      const contact = element('a', 'Stuur WhatsApp');
-      contact.className = 'workshop-contact-action';
-      contact.href = url;
-      contact.target = '_blank';
-      contact.rel = 'noopener noreferrer';
-      body.append(contact);
-    }
+    const contacts = element('div');
+    contacts.className = 'workshop-actions';
+    contacts.append(...pickupContactActions(booking, message => { feedback.textContent = message; }));
+    if (contacts.childElementCount) body.append(contacts);
   }
   body.append(options);
   return entry;

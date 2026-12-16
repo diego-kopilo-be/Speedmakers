@@ -9,6 +9,7 @@ const form = document.querySelector('#customer-pickup');
 const date = form.elements.namedItem('date');
 const select = form.elements.namedItem('time');
 const button = form.querySelector('button');
+const change = document.querySelector('#customer-change');
 let active;
 date.min = dateFormatter.format(new Date());
 
@@ -21,15 +22,29 @@ function paragraph(text) {
 function render(booking, message = '') {
   const heading = document.createElement('h2');
   heading.textContent = 'Reservatie SM-' + booking.reference_number;
-  panel.replaceChildren(heading, paragraph(bookingStatusLabels[booking.status]),
-    paragraph(booking.skis + ' paar ski’s · ' + booking.snowboards + ' snowboard(s)'),
-    paragraph('Afleveren · ' + displayDateTime.format(new Date(booking.drop_at))),
-    paragraph('Gewenst klaar tegen ' + booking.due_date.split('-').reverse().join('/')));
-  if (booking.pickup_at) panel.append(paragraph('Afhalen · ' + displayDateTime.format(new Date(booking.pickup_at))));
+  const ready = booking.status === 'ready';
+  if (ready) {
+    panel.replaceChildren(heading, paragraph(booking.pickup_at
+      ? 'Afhalen · ' + displayDateTime.format(new Date(booking.pickup_at))
+      : 'Je materiaal is klaar.'));
+  } else {
+    panel.replaceChildren(heading, paragraph(bookingStatusLabels[booking.status]),
+      paragraph(booking.skis + ' paar ski’s · ' + booking.snowboards + ' snowboard(s)'),
+      paragraph('Afleveren · ' + displayDateTime.format(new Date(booking.drop_at))),
+      paragraph('Gewenst klaar tegen ' + booking.due_date.split('-').reverse().join('/')));
+  }
   panel.hidden = false;
-  form.hidden = booking.status !== 'ready';
+  form.hidden = !ready || Boolean(booking.pickup_at);
+  change.hidden = !ready || !booking.pickup_at;
   feedback.textContent = message;
 }
+
+change.onclick = () => {
+  form.hidden = false;
+  change.hidden = true;
+  feedback.textContent = '';
+  date.focus();
+};
 
 date.onchange = async () => {
   active?.abort();
@@ -53,6 +68,8 @@ form.onsubmit = async event => {
   button.disabled = true;
   try {
     const result = await request(api, { token, action: 'pickup', date: date.value, time: select.value });
+    form.reset();
+    select.replaceChildren(new Option('Kies eerst een datum', ''));
     render(result.booking, 'Je afhaalmoment is opgeslagen.');
   } catch (error) {
     feedback.textContent = error.message;
@@ -66,5 +83,5 @@ if (token) {
     .then(({ booking }) => render(booking))
     .catch(error => { feedback.textContent = error.message; });
 } else {
-  feedback.textContent = 'Open je persoonlijke link uit de e-mail van Speedmakers.';
+  feedback.textContent = 'Open de persoonlijke link uit je WhatsApp-bericht of e-mail van Speedmakers.';
 }

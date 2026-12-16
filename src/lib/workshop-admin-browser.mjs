@@ -1,5 +1,5 @@
 import {
-  bindDropSlots, bookingStatusLabels, dateFormatter, displayDateTime, request, reservationInput, timeFormatter, whatsAppUrl,
+  bindDropSlots, bookingStatusLabels, dateFormatter, displayDateTime, pickupContactActions, request, reservationInput, timeFormatter, whatsAppUrl,
 } from './workshop-browser.mjs';
 
 const api = '/api/workshop-admin';
@@ -125,8 +125,9 @@ function renderBooking(booking) {
       report('Reservatie geannuleerd.');
     }));
   }
+  if (booking.status === 'ready') actions.append(...pickupContactActions(booking, report));
   if (booking.phone) {
-    const url = whatsAppUrl(booking.phone,
+    const url = booking.status === 'ready' ? null : whatsAppUrl(booking.phone,
       'Dag ' + booking.name + ', even een bericht over je Speedmakers-reservatie SM-' + booking.reference_number + '.');
     if (url) {
       const link = document.createElement('a');
@@ -139,6 +140,7 @@ function renderBooking(booking) {
     actions.append(action('Statuslink intrekken', async () => {
       if (!confirm('De persoonlijke statuslink van SM-' + booking.reference_number + ' intrekken?')) return;
       await request(api, { area: 'communications', action: 'revoke', id: booking.id });
+      await loadBookings();
       report('Statuslink ingetrokken.');
     }));
   }

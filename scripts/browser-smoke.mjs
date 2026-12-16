@@ -32,6 +32,8 @@ try {
   });
   const future = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   const preferred = new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10);
+  const later = new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 10);
+  const pickupUrl = url + '/reservatiestatus/#test-status-token';
   await page.goto(url);
   await page.getByRole('link', { name: 'Plan je onderhoud' }).click();
   await page.getByRole('heading', { name: 'Plan je onderhoud' }).waitFor();
@@ -99,6 +101,7 @@ try {
         assert.equal(data.id, 'item-1');
         booking.items[0].status = data.status;
         booking.status = data.status;
+        if (data.status === 'ready') booking.pickup_url = pickupUrl;
         if (data.status === 'collected') booking.collected_items = [{ label: '1', type: 'ski' }];
         return route.fulfill({ json: { status: data.status } });
       }
@@ -207,6 +210,8 @@ try {
   const draft = new URL(await whatsapp.getAttribute('href'));
   assert.equal(draft.pathname, '/32470000000');
   assert.match(draft.searchParams.get('text'), /klaar om af te halen \(SM-42\)/);
+  assert.ok(draft.searchParams.get('text').includes(pickupUrl));
+  const customerLink = draft.searchParams.get('text').match(/http[^\s]+/)[0];
   await bench.getByRole('button', { name: 'Afgehaald', exact: true }).click();
   await bench.getByText('Mobiele klant', { exact: true }).waitFor({ state: 'hidden' });
   await page.getByRole('link', { name: 'Overzicht' }).click();
@@ -217,24 +222,37 @@ try {
   await page.getByText('Label 1 · Paar ski’s · Afgehaald', { exact: true }).waitFor();
 
   let pickup = 0;
+  let pickupAt = null;
   await page.route('**/api/workshop-status', route => {
     const data = route.request().postDataJSON();
     assert.equal(data.token, 'test-status-token');
     if (data.action === 'slots') return route.fulfill({ json: { slots: [{ start: '18:00', end: '18:30' }] } });
-    if (data.action === 'pickup') pickup++;
+    if (data.action === 'pickup') {
+      pickup++;
+      pickupAt = data.date + 'T17:00:00Z';
+    }
     return route.fulfill({ json: { booking: {
       reference_number: '42', status: 'ready', drop_at: future + 'T17:00:00Z', due_date: preferred,
-      skis: 1, snowboards: 0, pickup_at: pickup ? preferred + 'T17:00:00Z' : null,
+      skis: 1, snowboards: 0, pickup_at: pickupAt,
     } } });
   });
-  await page.goto(url + '/reservatiestatus/#test-status-token');
+  await page.goto(customerLink);
   await page.getByRole('heading', { name: 'Kies je afhaalmoment' }).waitFor();
   assert.ok(!page.url().includes('test-status-token'));
-  await page.getByLabel('Datum', { exact: true }).fill(preferred);
+  await page.getByRole('heading', { name: 'Reservatie SM-42' }).waitFor();
+  await page.getByLabel('Afhaaldatum', { exact: true }).fill(preferred);
   await page.getByRole('combobox', { name: 'Tijdslot' }).selectOption('18:00');
   await page.getByRole('button', { name: 'Bevestig afhaalmoment' }).click();
   await page.getByText('Je afhaalmoment is opgeslagen.').waitFor();
   assert.equal(pickup, 1);
+  assert.equal(await page.locator('#customer-pickup').isVisible(), false);
+  await page.getByRole('button', { name: 'Afhaalmoment wijzigen' }).click();
+  await page.getByLabel('Afhaaldatum', { exact: true }).fill(later);
+  await page.getByRole('combobox', { name: 'Tijdslot' }).selectOption('18:00');
+  await page.getByRole('button', { name: 'Bevestig afhaalmoment' }).click();
+  await page.getByText('Je afhaalmoment is opgeslagen.').waitFor();
+  assert.equal(pickup, 2);
+  assert.equal(pickupAt, later + 'T17:00:00Z');
   await page.setViewportSize({ width: 820, height: 1180 });
   for (const [path, name] of [['/', 'Ski- en snowboard'], ['/faq/', 'Veelgestelde vragen'], ['/contactgegevens/', 'Contact']]) {
     const response = await page.goto(url + path);

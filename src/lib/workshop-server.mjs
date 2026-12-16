@@ -27,8 +27,8 @@ const messages = {
 
 export function configFromEnvironment() {
   const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, SUPABASE_PUBLISHABLE_KEY: publishableKey,
-    WORKSHOP_RATE_SECRET: rateSecret, WORKSHOP_STATUS_SECRET: statusSecret } = process.env;
-  return { url, key, publishableKey, rateSecret, statusSecret };
+    WORKSHOP_RATE_SECRET: rateSecret, WORKSHOP_STATUS_SECRET: statusSecret, APP_BASE_URL: appBaseUrl } = process.env;
+  return { url, key, publishableKey, rateSecret, statusSecret, appBaseUrl };
 }
 
 export async function supabase(path, config, options = {}) {

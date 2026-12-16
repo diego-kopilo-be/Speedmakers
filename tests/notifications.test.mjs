@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { signedStatusToken, customerBooking, customerStatus } from '../src/lib/status-server.mjs';
+import { attachPickupUrls, customerStatusUrl, signedStatusToken, customerBooking, customerStatus } from '../src/lib/status-server.mjs';
 import { deliverNotification } from '../src/lib/outbox-server.mjs';
 
 const id = 'fd6b2cf4-ef66-45a3-b7d7-3f2648d0f898';
@@ -28,7 +28,7 @@ test('customer sees one booking and no authentication material', async () => {
   assert.equal(booking.email, undefined);
 });
 test('revoked, expired and modified status links are rejected', async () => {
-  for (const change of [{ status_nonce: null }, { status_expires_at: '2025-01-01T00:00:00Z' }]) {
+  for (const change of [{ status_nonce: null }, { status_expires_at: null }, { status_expires_at: '2025-01-01T00:00:00Z' }]) {
     const fetcher = async () => Response.json([{ ...record, ...change }]);
     await assert.rejects(customerBooking(token, { ...config, fetcher }), { status: 404 });
   }
@@ -61,4 +61,34 @@ test('ambiguous resend failure is retried using the same idempotency key and pre
   assert.deepEqual(payload.to, ['preview@example.test']);
   assert.match(payload.text, /SM-42/);
   assert.match(payload.text, /reservatiestatus\/#/);
+});
+
+test('ready admin reservations receive a private link shared by WhatsApp and email', async () => {
+  const planned = { id: '649c64cb-3a65-4f34-9295-da49f32bb667', status: 'planned' };
+  const ready = { id, status: 'ready', reference_number: '42' };
+  const appBaseUrl = 'https://speedmakers.example.test';
+  const fetcher = async address => {
+    const params = new URL(address).searchParams;
+    assert.equal(params.get('status'), 'eq.ready');
+    assert.equal(params.get('id'), 'in.(' + id + ')');
+    return Response.json([record]);
+  };
+  const [booked, waiting] = await attachPickupUrls([ready, planned], { ...config, appBaseUrl, fetcher });
+  assert.equal(booked.pickup_url, customerStatusUrl(id, nonce, config.statusSecret, appBaseUrl));
+  assert.equal(new URL(booked.pickup_url).hash.slice(1), token);
+  assert.equal(booked.status_nonce, undefined);
+  assert.equal(waiting.pickup_url, undefined);
+  for (const change of [{ status_nonce: null }, { status_expires_at: null }, { status_expires_at: '2025-01-01T00:00:00Z' }]) {
+    const expired = await attachPickupUrls([ready], { ...config, appBaseUrl, fetcher: async () => Response.json([{ ...record, ...change }]) });
+    assert.equal(expired[0].pickup_url, undefined);
+  }
+
+  let deliveredText;
+  const settings = { apiKey: 'staff-only', from: 'workshop@example.test', base: new URL(appBaseUrl), recipient: 'preview@example.test' };
+  const deliveryDb = { ...config, fetcher: async () => new Response(null, { status: 204 }) };
+  await deliverNotification({ ...event, kind: 'ready' }, deliveryDb, settings, async (address, options) => {
+    deliveredText = JSON.parse(options.body).text;
+    return Response.json({ id: 'mail-id' });
+  });
+  assert.ok(deliveredText.includes(booked.pickup_url));
 });

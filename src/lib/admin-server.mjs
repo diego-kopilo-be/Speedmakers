@@ -1,3 +1,4 @@
+import { attachPickupUrls } from './status-server.mjs';
 import { bookingFields, saveBooking, uuidPattern } from './booking-server.mjs';
 import { rpc, supabase, WorkshopError } from './workshop-server.mjs';
 
@@ -47,7 +48,7 @@ export async function bookingHistory(config, params) {
     throw new WorkshopError(400, 'Controleer je zoekopdracht.');
   }
   const rows = await rpc('workshop_search_bookings', { p_query: query, p_status: status, p_page: page }, config);
-  return { bookings: rows.slice(0, 25), hasNext: rows.length > 25 };
+  return { bookings: await attachPickupUrls(rows.slice(0, 25), config), hasNext: rows.length > 25 };
 }
 
 export async function adminBooking(input, config) {

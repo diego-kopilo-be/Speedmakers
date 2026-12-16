@@ -1,5 +1,5 @@
 import { notification } from './notifications.mjs';
-import { signedStatusToken } from './status-server.mjs';
+import { customerStatusUrl } from './status-server.mjs';
 import { rpc } from './workshop-server.mjs';
 
 function deliverySettings() {
@@ -12,9 +12,8 @@ function deliverySettings() {
 }
 
 export async function deliverNotification(event, config, settings, fetcher = fetch) {
-  const statusUrl = new URL('/reservatiestatus/', settings.base);
-  statusUrl.hash = signedStatusToken(event.booking_id, event.nonce, config.statusSecret);
-  const message = notification(event.kind, event.payload, statusUrl.href);
+  const statusUrl = customerStatusUrl(event.booking_id, event.nonce, config.statusSecret, settings.base);
+  const message = notification(event.kind, event.payload, statusUrl);
   let outcome = { p_delivery: null, p_error: 'retry' };
   try {
     const response = await fetcher('https://api.resend.com/emails', {

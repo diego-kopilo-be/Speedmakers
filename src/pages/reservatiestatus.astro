@@ -8,10 +8,11 @@ import '../styles/workshop.css';
     <h1>Je onderhoud</h1>
     <p id="customer-message" role="status">Bezig met laden…</p>
     <div id="customer-booking" class="workshop-card" hidden></div>
+    <button id="customer-change" type="button" class="secondary" hidden>Afhaalmoment wijzigen</button>
     <form id="customer-pickup" hidden>
       <h2>Kies je afhaalmoment</h2>
       <p>{workshop.street}, {workshop.city}</p>
-      <label>Datum<input name="date" type="date" required /></label>
+      <label>Afhaaldatum<input name="date" type="date" required /></label>
       <div>
         <label for="pickup-time">Tijdslot</label>
         <select id="pickup-time" name="time" required><option value="">Kies eerst een datum</option></select>
