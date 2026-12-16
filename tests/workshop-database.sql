@@ -155,6 +155,8 @@ begin
   if jsonb_array_length(public.workshop_search_bookings('SM-' || (mail->'payload'->>'reference'),'history',1)->0->'collected_items') is distinct from 2 then
     raise exception 'collected items missing from reservation history';
   end if;
+  perform public.workshop_finish_notification(n.id,n.lease,null,'retry')
+    from public.notifications n where n.booking_id=booking and n.lease is not null;
   perform public.workshop_notifications_admin('anonymize',booking);
   if (select internal_notes from public.bookings where id=booking) is distinct from '' then
     raise exception 'anonymization retained an internal note';
