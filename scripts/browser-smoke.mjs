@@ -187,8 +187,8 @@ try {
   assert.notEqual(await page.locator('#planning-range').textContent(), oldWeek);
   await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Reservaties' }).click();
-  await page.locator('#booking-results summary').click();
-  assert.equal(await page.locator('#booking-results summary').count(), 1);
+  await page.locator('#booking-results .workshop-record > summary').click();
+  assert.equal(await page.locator('#booking-results .workshop-record > summary').count(), 1);
   assert.equal(await page.locator('#booking-results').getByText('Klant klaar voor afhaling').count(), 0);
   await page.getByRole('button', { name: 'Wijzigen' }).click();
   assert.equal(await page.locator('#admin-booking').isVisible(), true);
@@ -242,7 +242,7 @@ try {
   await tiles.getByRole('link', { name: 'Reservaties' }).click();
   await page.locator('#booking-search summary').click();
   await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('history');
-  await page.locator('#booking-results summary').click();
+  await page.locator('#booking-results .workshop-record > summary').click();
   await page.getByText('Label 1 · Paar ski’s · Afgehaald', { exact: true }).waitFor();
 
   let pickup = 0;
