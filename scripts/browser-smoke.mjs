@@ -56,6 +56,26 @@ try {
 
   await page.route('**/api/workshop-admin**', route => route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } }));
   await page.goto(url + '/werkplaats/');
+  assert.equal(await page.locator('link[rel="manifest"]').getAttribute('href'), '/werkplaats/manifest.webmanifest');
+  const manifestResponse = await page.request.get(url + '/werkplaats/manifest.webmanifest');
+  assert.equal(manifestResponse.ok(), true);
+  const manifest = await manifestResponse.json();
+  assert.equal(manifest.start_url, '/werkplaats/');
+  assert.equal(manifest.scope, '/werkplaats/');
+  assert.equal(manifest.display, 'standalone');
+  assert.deepEqual(manifest.icons.map(icon => icon.sizes), ['192x192', '512x512']);
+  for (const icon of manifest.icons) {
+    const response = await page.request.get(url + icon.src);
+    assert.equal(response.ok(), true);
+    const png = await response.body();
+    const [width, height] = icon.sizes.split('x').map(Number);
+    assert.equal(png.readUInt32BE(16), width);
+    assert.equal(png.readUInt32BE(20), height);
+  }
+  await page.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    return registration?.active?.scriptURL.endsWith('/werkplaats/sw.js');
+  });
   await page.getByRole('button', { name: 'Aanmelden' }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Reservaties' }).isVisible(), false);
 

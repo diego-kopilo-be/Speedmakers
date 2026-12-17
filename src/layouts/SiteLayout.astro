@@ -21,6 +21,7 @@ const pageTitle = title === 'Home' ? 'Speedmakers | Ski- en snowboardonderhoud i
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <link rel="icon" type="image/png" sizes="64x64" href="/images/speedmakers-icon.png" />
+    <slot name="head" />
     <title>{pageTitle}</title>
   </head>
   <body>
