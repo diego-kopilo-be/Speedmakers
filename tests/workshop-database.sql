@@ -185,6 +185,21 @@ begin
     where n->>'kind'='admin_booked' and (n->>'booking_id')::uuid=booking) then
     raise exception 'administrator notification was not claimable while booking was planned';
   end if;
+  update public.bookings set status='ready' where id=booking returning status_nonce into grant_nonce;
+  perform public.workshop_customer_pickup_with_notice(booking,grant_nonce,time_a + interval '2 days');
+  perform public.workshop_customer_pickup_with_notice(booking,grant_nonce,time_a + interval '2 days');
+  if (select count(*) from public.notifications where booking_id=booking and kind='admin_pickup') <> 1
+     or exists (select 1 from public.notifications where booking_id=booking and kind='pickup') then
+    raise exception 'phone-only pickup must create one administrator notification and no customer mail';
+  end if;
+  perform public.workshop_customer_pickup_with_notice(booking,grant_nonce,time_a + interval '2 days 30 minutes');
+  select n into mail from public.workshop_claim_notifications(10) n
+    where n->>'kind'='admin_pickup' and (n->>'booking_id')::uuid=booking;
+  if (mail->'payload'->>'pickup')::timestamptz is distinct from time_a + interval '2 days 30 minutes'
+     or not exists (select 1 from public.notifications where booking_id=booking and kind='admin_pickup'
+       and last_error='superseded') then
+    raise exception 'outdated pickup notice was not superseded';
+  end if;
 end $$;
 
 do $$

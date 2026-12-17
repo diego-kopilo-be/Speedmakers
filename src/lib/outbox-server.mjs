@@ -2,6 +2,12 @@ import { notification } from './notifications.mjs';
 import { customerStatusUrl } from './status-server.mjs';
 import { rpc } from './workshop-server.mjs';
 
+const adminNotificationPaths = Object.freeze({
+  __proto__: null,
+  admin_booked: '/werkplaats/',
+  admin_pickup: '/werkplaats/#afhalen-gepland',
+});
+
 function deliverySettings() {
   const { RESEND_API_KEY: apiKey, RESEND_FROM_EMAIL: from, APP_BASE_URL: baseUrl,
     VERCEL_ENV: environment, WORKSHOP_PREVIEW_EMAIL: previewEmail } = process.env;
@@ -12,8 +18,9 @@ function deliverySettings() {
 }
 
 export async function deliverNotification(event, config, settings, fetcher = fetch) {
-  const link = event.kind === 'admin_booked'
-    ? new URL('/werkplaats/', settings.base).href
+  const adminPath = adminNotificationPaths[event.kind];
+  const link = adminPath
+    ? new URL(adminPath, settings.base).href
     : customerStatusUrl(event.booking_id, event.nonce, config.statusSecret, settings.base);
   const message = notification(event.kind, event.payload, link);
   let outcome = { p_delivery: null, p_error: 'retry' };

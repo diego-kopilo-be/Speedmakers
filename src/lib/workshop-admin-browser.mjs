@@ -340,7 +340,7 @@ showPanel().catch(error => {
 
 const outbox = document.querySelector('#outbox-results');
 const outboxFeedback = document.querySelector('#outbox-message');
-const notificationLabels = { booked: 'Reservatiebevestiging', admin_booked: 'Nieuwe webreservatie · beheerder', ready: 'Materiaal klaar', pickup: 'Afhaalbevestiging' };
+const notificationLabels = { booked: 'Reservatiebevestiging', admin_booked: 'Nieuwe webreservatie · beheerder', ready: 'Materiaal klaar', pickup: 'Afhaalbevestiging', admin_pickup: 'Afhaalmoment gekozen · beheerder' };
 const deliveryLabels = { pending: 'In wachtrij', sent: 'Verzonden', failed: 'Mislukt' };
 
 async function loadOutbox() {
