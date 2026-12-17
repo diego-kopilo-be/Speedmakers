@@ -92,3 +92,20 @@ test('ready admin reservations receive a private link shared by WhatsApp and ema
   });
   assert.ok(deliveredText.includes(booked.pickup_url));
 });
+
+test('web reservation notice uses the administrator recipient and the signed-in workshop page', async () => {
+  const settings = { apiKey: 'staff-only', from: 'workshop@example.test', base: new URL('https://speedmakers.example.test') };
+  const db = { ...config, fetcher: async () => new Response(null, { status: 204 }) };
+  const { name, ...payload } = event.payload;
+  const notice = { ...event, nonce: null, kind: 'admin_booked', payload: { ...payload, email: 'beheer@example.test' } };
+  for (const recipient of [undefined, 'preview@example.test']) {
+    await deliverNotification(notice, db, { ...settings, recipient }, async (url, options) => {
+      const body = JSON.parse(options.body);
+      assert.deepEqual(body.to, [recipient ?? 'beheer@example.test']);
+      assert.match(body.subject, /Nieuwe webreservatie SM-42/);
+      assert.match(body.text, /https:\/\/speedmakers\.example\.test\/werkplaats\//);
+      assert.doesNotMatch(body.text, /reservatiestatus|Testklant/);
+      return Response.json({ id: 'mail-id' });
+    });
+  }
+});

@@ -12,8 +12,10 @@ function deliverySettings() {
 }
 
 export async function deliverNotification(event, config, settings, fetcher = fetch) {
-  const statusUrl = customerStatusUrl(event.booking_id, event.nonce, config.statusSecret, settings.base);
-  const message = notification(event.kind, event.payload, statusUrl);
+  const link = event.kind === 'admin_booked'
+    ? new URL('/werkplaats/', settings.base).href
+    : customerStatusUrl(event.booking_id, event.nonce, config.statusSecret, settings.base);
+  const message = notification(event.kind, event.payload, link);
   let outcome = { p_delivery: null, p_error: 'retry' };
   try {
     const response = await fetcher('https://api.resend.com/emails', {
