@@ -14,6 +14,11 @@ const tiles = [
 ];
 ---
 <SiteLayout title="Werkplaats" description="Speedmakers-beheeromgeving" privatePage compact>
+  <Fragment slot="head">
+    <link rel="manifest" href="/werkplaats/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/images/speedmakers-workshop-192.png" />
+    <meta name="theme-color" content="#ffffff" />
+  </Fragment>
   <section class="workshop workshop-admin-shell">
     <header class="workshop-top">
       <div>
@@ -104,4 +109,10 @@ const tiles = [
 </SiteLayout>
 <script>
   import '../../lib/workshop-admin-browser.mjs';
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/werkplaats/sw.js').catch(() => {
+      // The workbench still works if app installation is unavailable.
+    });
+  }
 </script>
