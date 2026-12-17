@@ -71,7 +71,7 @@ export async function customerStatus(input, config) {
     if (!slots(date).length || !isHalfHour(time)) throw new WorkshopError(422, 'Kies een geldig afhaalmoment.');
     const pickup = brusselsTime(date, time);
     if (!pickup) throw new WorkshopError(422, 'Kies een geldig afhaalmoment.');
-    await rpc('workshop_customer_pickup', { p_id: booking.id, p_nonce: booking.status_nonce, p_slot: pickup }, config);
+    await rpc('workshop_customer_pickup_with_notice', { p_id: booking.id, p_nonce: booking.status_nonce, p_slot: pickup }, config);
     return { saved: true, booking: publicBooking({ ...booking, pickup_at: pickup }) };
   }
   if (input.action !== 'status') throw new WorkshopError(400, 'Ongeldige aanvraag.');

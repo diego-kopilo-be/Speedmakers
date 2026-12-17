@@ -109,3 +109,17 @@ test('web reservation notice uses the administrator recipient and the signed-in 
     });
   }
 });
+
+test('pickup notice directs a workshop administrator to the scheduled pickups', async () => {
+  const settings = { apiKey: 'staff-only', from: 'workshop@example.test', base: new URL('https://speedmakers.example.test') };
+  const db = { ...config, fetcher: async () => new Response(null, { status: 204 }) };
+  const notice = { ...event, nonce: null, kind: 'admin_pickup',
+    payload: { reference: '42', email: 'beheer@example.test', pickup: '2027-01-08T17:30:00Z' } };
+  assert.equal(await deliverNotification(notice, db, settings, async (url, options) => {
+    const body = JSON.parse(options.body);
+    assert.deepEqual(body.to, ['beheer@example.test']);
+    assert.match(body.subject, /Afhaalmoment gekozen voor SM-42/);
+    assert.ok(body.text.includes('https://speedmakers.example.test/werkplaats/#afhalen-gepland'));
+    return Response.json({ id: 'mail-id' });
+  }), true);
+});

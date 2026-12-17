@@ -17,6 +17,13 @@ export function notification(kind, booking, statusUrl) {
       'Gewenste afhaaldatum: ' + calendarDate(booking.due), '',
       'Open de werkplaats voor de reservatiegegevens.', statusUrl),
   };
+  if (kind === 'admin_pickup') return {
+    subject: 'Afhaalmoment gekozen voor SM-' + booking.reference + ' bij Speedmakers',
+    text: lines('De klant heeft een afhaalmoment gekozen.', '',
+      'Reservatie SM-' + booking.reference,
+      'Afhalen: ' + dateTime.format(new Date(booking.pickup)), '',
+      'Bekijk het afhaalmoment in de werkplaats.', statusUrl),
+  };
   const opening = lines('Dag ' + booking.name + ',', '', 'Reservatie SM-' + booking.reference);
   const footer = lines('', statusUrl, '', 'Tot binnenkort!', 'Speedmakers');
   if (kind === 'booked') return {

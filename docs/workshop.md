@@ -29,7 +29,7 @@ Vul per week de werkelijke onderhoudsmomenten in via de weekplanning. Het sjablo
 
 ## E-mail en persoonsgegevens
 
-Bij een nieuwe webreservatie ontvangen geverifieerde werkplaatsbeheerders een afzonderlijke melding, ook wanneer de klant alleen een gsm-nummer invult. De melding verwijst naar de afgeschermde werkplaats. Reservaties die in de werkplaats worden aangemaakt, sturen geen beheerdersmelding.
+Bij een nieuwe webreservatie ontvangen geverifieerde werkplaatsbeheerders een afzonderlijke melding, ook wanneer de klant alleen een gsm-nummer invult. De melding verwijst naar de afgeschermde werkplaats. Reservaties die in de werkplaats worden aangemaakt, sturen geen beheerdersmelding bij het aanmaken. Wanneer een klant een afhaalmoment kiest of wijzigt, ontvangen geverifieerde werkplaatsbeheerders een aparte e-mail met het gekozen tijdstip.
 
 Configureer `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `APP_BASE_URL`, `WORKSHOP_STATUS_SECRET` en `CRON_SECRET` als servervariabelen. Gebruik een geverifieerd Resend-domein. Stel voor een preview expliciet `WORKSHOP_PREVIEW_EMAIL` in met een gecontroleerd testadres. De preview verzendt uitsluitend naar dat adres. De persoonlijke statuslink verloopt 90 dagen na het verstrijken van de gewenste datum of 90 dagen na de laatste statusvernieuwing als die later valt.
 
