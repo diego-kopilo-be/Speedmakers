@@ -35,7 +35,9 @@ try {
   const later = new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 10);
   const pickupUrl = url + '/reservatiestatus/#test-status-token';
   await page.goto(url);
-  await page.getByRole('link', { name: 'Plan je onderhoud' }).click();
+  assert.equal(await page.getByRole('link', { name: 'Plan je onderhoud' }).count(), 0);
+  assert.equal(await page.getByRole('link', { name: /Stuur ons een WhatsApp-bericht/ }).isVisible(), true);
+  await page.goto(url + '/reservatie/');
   await page.getByRole('heading', { name: 'Plan je onderhoud' }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.getByLabel('Naam', { exact: true }).fill('Mobiele klant');
