@@ -1,5 +1,5 @@
 import { attachPickupUrls } from './status-server.mjs';
-import { bookingFields, saveBooking, uuidPattern } from './booking-server.mjs';
+import { bookingFields, pickupSlot, saveBooking, uuidPattern } from './booking-server.mjs';
 import { rpc, supabase, WorkshopError } from './workshop-server.mjs';
 
 export const sessionCookie = '__Host-speedmakers-workshop';
@@ -53,6 +53,16 @@ export async function bookingHistory(config, params) {
 
 export async function adminBooking(input, config) {
   if (input.action === 'create') return saveBooking(input, config);
+  if (input.action === 'schedule-pickup' && uuidPattern.test(input.id)) {
+    const { previous } = input;
+    if (previous !== null && (typeof previous !== 'string' || !Number.isFinite(Date.parse(previous)))) {
+      throw new WorkshopError(422, 'Herlaad de reservatie en probeer opnieuw.');
+    }
+    await rpc('workshop_admin_pickup', {
+      p_id: input.id, p_slot: pickupSlot(input.date, input.time).toISOString(), p_previous: previous,
+    }, config);
+    return { saved: true };
+  }
   if (!uuidPattern.test(input.id) || !['update', 'cancel'].includes(input.action)) {
     throw new WorkshopError(400, 'Ongeldige aanvraag.');
   }
