@@ -101,6 +101,14 @@ try {
         return route.fulfill({ json: { signedIn: true } });
       }
       if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
+      if (data.action === 'schedule-pickup') {
+        assert.equal(data.id, readyBooking.id);
+        assert.equal(data.previous, readyBooking.pickup_at);
+        assert.equal(data.date, later);
+        assert.equal(data.time, '18:00');
+        readyBooking.pickup_at = data.date + 'T17:00:00Z';
+        return route.fulfill({ json: { saved: true } });
+      }
       if (data.action === 'save-note') {
         assert.equal(data.id, readyBooking.id);
         assert.equal(data.previous, readyBooking.internal_notes ?? '');
@@ -168,7 +176,7 @@ try {
   await page.getByRole('link', { name: /Afhalen gepland/ }).click();
   await page.getByRole('heading', { name: 'Afhalen gepland' }).waitFor();
   await page.locator('#booking-results').getByText(/Afhalen ·/).waitFor();
-  const pickupCard = page.locator('#booking-results').locator('details').first();
+  const pickupCard = page.locator('#booking-results > details').first();
   await pickupCard.locator(':scope > summary').click();
   assert.equal(await pickupCard.getByText('Contactgegevens', { exact: true }).isVisible(), true);
   assert.equal(await pickupCard.getByRole('link', { name: '0470000000' }).isVisible(), true);
@@ -180,6 +188,12 @@ try {
   await pickupCard.getByRole('button', { name: 'Notitie opslaan' }).click();
   await pickupCard.getByText('Notitie opgeslagen.', { exact: true }).waitFor();
   assert.equal(readyBooking.internal_notes, 'Controleer de bindingen');
+  await pickupCard.getByText('Afhaling wijzigen', { exact: true }).click();
+  await pickupCard.getByLabel('Afhaaldatum').fill(later);
+  await pickupCard.getByLabel('Afhaaltijdslot').selectOption('18:00');
+  await pickupCard.getByRole('button', { name: 'Afhaling opslaan' }).click();
+  await page.getByText('Afhaling ingepland.', { exact: true }).waitFor();
+  assert.equal(readyBooking.pickup_at, later + 'T17:00:00Z');
   assert.equal(await page.locator('#booking-results').getByText('Mobiele klant', { exact: true }).count(), 0);
   await page.getByRole('link', { name: 'Overzicht' }).click();
   await tiles.getByRole('link', { name: 'Instellingen' }).click();

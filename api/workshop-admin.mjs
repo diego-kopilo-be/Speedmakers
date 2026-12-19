@@ -69,7 +69,9 @@ export default async function handler(req, res) {
     }
     if (input.area === 'planning') return res.status(200).json(await changePlanning(input, config));
     const result = await adminBooking(input, config);
-    if (input.action === 'create' && !result.duplicate) await tryNotificationDelivery(config);
+    if (input.action === 'schedule-pickup' || (input.action === 'create' && !result.duplicate)) {
+      await tryNotificationDelivery(config);
+    }
     return res.status(200).json(result);
   } catch (error) {
     return sendError(res, error);

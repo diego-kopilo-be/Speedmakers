@@ -1,5 +1,5 @@
 import {
-  bindDropSlots, bookingContactDetails, bookingInternalNote, bookingStatusLabels, dateFormatter, displayDateTime, pickupContactActions, request, reservationInput, timeFormatter, whatsAppUrl,
+  bindDropSlots, bookingContactDetails, bookingInternalNote, bookingStatusLabels, dateFormatter, displayDateTime, pickupContactActions, pickupEditor, request, reservationInput, timeFormatter, whatsAppUrl,
 } from './workshop-browser.mjs';
 
 const api = '/api/workshop-admin';
@@ -153,7 +153,13 @@ function renderBooking(booking) {
       report('Reservatie geannuleerd.');
     }));
   }
-  if (booking.status === 'ready') actions.append(...pickupContactActions(booking, report));
+  if (booking.status === 'ready') {
+    body.append(pickupEditor(booking, async () => {
+      await loadBookings();
+      report('Afhaling ingepland.');
+    }));
+    actions.append(...pickupContactActions(booking, report));
+  }
   if (booking.phone) {
     const url = booking.status === 'ready' ? null : whatsAppUrl(booking.phone,
       'Dag ' + booking.name + ', even een bericht over je Speedmakers-reservatie SM-' + booking.reference_number + '.');
@@ -324,7 +330,7 @@ document.addEventListener('workshop:view', event => {
 function refreshAppointments() {
   if (panel.hidden || document.hidden) return;
   if (!document.querySelector('#reservaties').hidden && !editor.open && !results.contains(document.activeElement) &&
-      !results.querySelector('.workshop-internal-note[open] form')) {
+      !results.querySelector('.workshop-internal-note[open], .workshop-pickup-editor[open]')) {
     void loadBookings().catch(handleError);
   }
   document.dispatchEvent(new Event('workshop:refresh-appointments'));

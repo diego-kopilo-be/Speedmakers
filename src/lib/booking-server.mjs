@@ -1,4 +1,4 @@
-import { slots, validateBooking } from './workshop.mjs';
+import { isHalfHour, slots, validateBooking } from './workshop.mjs';
 import { rpc, WorkshopError } from './workshop-server.mjs';
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,6 +14,12 @@ export function brusselsTime(date, time) {
   if (!Number.isFinite(nominal)) return null;
   return [1, 2].map(hours => new Date(nominal - hours * 3600000))
     .find(candidate => localTime.format(candidate).replace(' ', 'T') === local) || null;
+}
+
+export function pickupSlot(date, time) {
+  const pickup = typeof date === 'string' && slots(date).length && isHalfHour(time) ? brusselsTime(date, time) : null;
+  if (!pickup) throw new WorkshopError(422, 'Kies een geldig afhaalmoment.');
+  return pickup;
 }
 
 export function bookingFields(input) {

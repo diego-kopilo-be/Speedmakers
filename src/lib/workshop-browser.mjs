@@ -30,18 +30,18 @@ export function reservationInput(form, requestId) {
   return { ...values, skis: Number(values.skis), snowboards: Number(values.snowboards), requestId };
 }
 
-export function bindDropSlots(form, { publicForm = false, onError = () => {} } = {}) {
-  const drop = form.elements.namedItem('dropDate');
+export function bindDropSlots(form, { publicForm = false, pickup = false, onError = () => {} } = {}) {
+  const dateField = form.elements.namedItem(pickup ? 'pickupDate' : 'dropDate');
   const due = form.elements.namedItem('dueDate');
-  const select = form.elements.namedItem('dropSlot');
+  const select = form.elements.namedItem(pickup ? 'pickupSlot' : 'dropSlot');
   let active;
-  if (publicForm) drop.min = dateFormatter.format(new Date());
+  if (publicForm || pickup) dateField.min = dateFormatter.format(new Date());
 
   async function populate(selected = '') {
     active?.abort();
-    const date = drop.value;
+    const date = dateField.value;
     select.replaceChildren(new Option(date ? 'Kies een tijdslot' : 'Kies eerst een datum', ''));
-    due.min = date;
+    if (due) due.min = date;
     if (!date) return;
     if (selected) select.append(new Option(selected + ' (huidig)', selected, true, true));
     const controller = new AbortController();
@@ -49,7 +49,7 @@ export function bindDropSlots(form, { publicForm = false, onError = () => {} } =
     try {
       const result = await request('/api/workshop-booking?date=' + encodeURIComponent(date), undefined, controller.signal);
       if (controller.signal.aborted) return;
-      if (!result.slots.length && !selected) throw new Error('Geen beschikbare aflevertijdsloten. Kies een andere datum.');
+      if (!result.slots.length && !selected) throw new Error('Geen beschikbare tijdsloten. Kies een andere datum.');
       select.replaceChildren(new Option('Kies een tijdslot', ''), ...result.slots.map(slot => new Option(slot.start + ' – ' + slot.end, slot.start)));
       if (selected && !result.slots.some(slot => slot.start === selected)) select.append(new Option(selected + ' (huidig)', selected));
       select.value = selected;
@@ -57,7 +57,7 @@ export function bindDropSlots(form, { publicForm = false, onError = () => {} } =
       if (!controller.signal.aborted) onError(error.message);
     }
   }
-  drop.addEventListener('change', () => { onError(''); void populate(); });
+  dateField.addEventListener('change', () => { onError(''); void populate(); });
   return populate;
 }
 
@@ -68,6 +68,58 @@ export function whatsAppUrl(phone, message) {
     number.startsWith('+') ? digits : digits.startsWith('0') ? '32' + digits.slice(1) : '';
   return /^[1-9]\d{7,14}$/.test(international)
     ? 'https://wa.me/' + international + '?text=' + encodeURIComponent(message) : null;
+}
+
+export function pickupEditor(booking, onSaved) {
+  const editor = document.createElement('details');
+  editor.className = 'workshop-pickup-editor';
+  const heading = document.createElement('summary');
+  heading.textContent = booking.pickup_at ? 'Afhaling wijzigen' : 'Afhaling inplannen';
+  const form = document.createElement('form');
+  form.innerHTML = `
+    <label>Afhaaldatum<input type="date" name="pickupDate" required></label>
+    <label>Afhaaltijdslot<select name="pickupSlot" required><option value="">Kies eerst een datum</option></select></label>
+    <div class="workshop-actions"><button type="submit">Afhaling opslaan</button></div>
+    <p role="status" hidden></p>`;
+  editor.append(heading, form);
+
+  const date = form.elements.namedItem('pickupDate');
+  const slot = form.elements.namedItem('pickupSlot');
+  const button = form.querySelector('button');
+  const feedback = form.querySelector('[role="status"]');
+  function report(message = '') {
+    feedback.textContent = message;
+    feedback.hidden = !message;
+  }
+  const populate = bindDropSlots(form, { pickup: true, onError: report });
+  editor.addEventListener('toggle', () => {
+    if (!editor.open || !booking.pickup_at || date.value) return;
+    const planned = new Date(booking.pickup_at);
+    const plannedDate = dateFormatter.format(planned);
+    if (plannedDate < date.min) return;
+    date.value = plannedDate;
+    void populate(timeFormatter.format(planned));
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    report();
+    try {
+      await request('/api/workshop-admin', {
+        action: 'schedule-pickup', id: booking.id, date: date.value, time: slot.value,
+        previous: booking.pickup_at ?? null,
+      });
+      editor.open = false;
+      await onSaved();
+    } catch (error) {
+      editor.open = true;
+      report(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return editor;
 }
 
 export function pickupContactActions(booking, report) {

@@ -185,6 +185,12 @@ begin
     where n->>'kind'='admin_booked' and (n->>'booking_id')::uuid=booking) then
     raise exception 'administrator notification was not claimable while booking was planned';
   end if;
+  begin
+    perform public.workshop_admin_pickup(booking,time_a + interval '2 days',null);
+    raise exception 'admin pickup accepted a booking that is not ready';
+  exception when sqlstate 'PT409' then
+    null;
+  end;
   update public.bookings set status='ready' where id=booking returning status_nonce into grant_nonce;
   perform public.workshop_customer_pickup_with_notice(booking,grant_nonce,time_a + interval '2 days');
   perform public.workshop_customer_pickup_with_notice(booking,grant_nonce,time_a + interval '2 days');
@@ -200,6 +206,20 @@ begin
        and last_error='superseded') then
     raise exception 'outdated pickup notice was not superseded';
   end if;
+  update public.bookings set status_nonce=null where id=booking;
+  perform public.workshop_admin_pickup(booking,time_a + interval '2 days',time_a + interval '2 days 30 minutes');
+  perform public.workshop_admin_pickup(booking,time_a + interval '2 days',time_a + interval '2 days 30 minutes');
+  if (select pickup_at from public.bookings where id=booking) is distinct from time_a + interval '2 days'
+     or not (public.workshop_search_bookings('Workshop integration test','pickup-scheduled',1)
+        @> jsonb_build_array(jsonb_build_object('id',booking))) then
+    raise exception 'manually scheduled pickup did not appear in the agenda';
+  end if;
+  begin
+    perform public.workshop_admin_pickup(booking,time_a + interval '2 days 30 minutes',null);
+    raise exception 'admin pickup overwrote a newer selection';
+  exception when sqlstate 'PT409' then
+    null;
+  end;
 end $$;
 
 do $$
@@ -207,6 +227,7 @@ begin
   if has_table_privilege('anon','public.bookings','SELECT') or has_table_privilege('authenticated','public.booking_items','SELECT')
     or has_function_privilege('anon','public.workshop_create_booking(jsonb,uuid,text)','EXECUTE')
     or has_function_privilege('authenticated','public.workshop_create_web_booking(jsonb,uuid,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.workshop_admin_pickup(uuid,timestamptz,timestamptz)','EXECUTE')
     or has_function_privilege('authenticated','public.workshop_overview()','EXECUTE')
     or has_function_privilege('authenticated','public.workshop_set_internal_notes(uuid,text,text)','EXECUTE') then
     raise exception 'A privileged workshop table or procedure is accessible from the browser';

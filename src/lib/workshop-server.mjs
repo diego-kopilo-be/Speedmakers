@@ -18,6 +18,7 @@ const messages = {
   invalid_status: 'Die statuswijziging is niet mogelijk. Vernieuw de werkvoorraad.',
   status_unavailable: 'Deze persoonlijke link is ongeldig of verlopen.',
   not_ready: 'Je materiaal is nog niet klaar om af te halen.',
+  pickup_changed: 'Het afhaalmoment is intussen gewijzigd. Herlaad de reservatie en probeer opnieuw.',
   delivery_review: 'Controleer in Resend of deze e-mail al is afgeleverd.',
   delivery_in_progress: 'Er wordt een e-mail verwerkt. Probeer het zo meteen opnieuw.',
   booking_not_closed: 'Anonimiseer alleen afgehaalde of geannuleerde reservaties.',

@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { availableSlots, brusselsTime, uuidPattern } from './booking-server.mjs';
-import { isHalfHour, slots } from './workshop.mjs';
+import { availableSlots, pickupSlot, uuidPattern } from './booking-server.mjs';
 import { rpc, supabase, WorkshopError } from './workshop-server.mjs';
 
 export function signedStatusToken(id, nonce, secret) {
@@ -67,10 +66,7 @@ export async function customerStatus(input, config) {
     return { slots: await availableSlots(input.date, config) };
   }
   if (input.action === 'pickup') {
-    const { date, time } = input;
-    if (!slots(date).length || !isHalfHour(time)) throw new WorkshopError(422, 'Kies een geldig afhaalmoment.');
-    const pickup = brusselsTime(date, time);
-    if (!pickup) throw new WorkshopError(422, 'Kies een geldig afhaalmoment.');
+    const pickup = pickupSlot(input.date, input.time);
     await rpc('workshop_customer_pickup_with_notice', { p_id: booking.id, p_nonce: booking.status_nonce, p_slot: pickup }, config);
     return { saved: true, booking: publicBooking({ ...booking, pickup_at: pickup }) };
   }

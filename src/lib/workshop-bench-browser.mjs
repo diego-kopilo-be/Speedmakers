@@ -1,4 +1,4 @@
-import { bookingContactDetails, bookingInternalNote, bookingStatusLabels, displayDateTime, pickupContactActions, request } from './workshop-browser.mjs';
+import { bookingContactDetails, bookingInternalNote, bookingStatusLabels, displayDateTime, pickupContactActions, pickupEditor, request } from './workshop-browser.mjs';
 
 const api = '/api/workshop-admin';
 const queue = document.querySelector('#bench-list');
@@ -178,6 +178,10 @@ function renderBooking(booking, suggestions) {
     body.append(row);
   }
   if (booking.status === 'ready') {
+    body.append(pickupEditor(booking, async () => {
+      await refresh();
+      feedback.textContent = 'Afhaling ingepland.';
+    }));
     const contacts = element('div');
     contacts.className = 'workshop-actions';
     contacts.append(...pickupContactActions(booking, message => { feedback.textContent = message; }));
