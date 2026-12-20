@@ -161,7 +161,19 @@ begin
   if (select internal_notes from public.bookings where id=booking) is distinct from '' then
     raise exception 'anonymization retained an internal note';
   end if;
-  perform public.workshop_receive(another,'[{"type":"ski","label":"9100001"}]');
+  if public.workshop_queue('','all')->'labels'->>0 is distinct from '9100003' then
+    raise exception 'sticker numbering did not continue after collection';
+  end if;
+  begin
+    perform public.workshop_receive(another,'[{"type":"ski","label":"9100001"}]');
+    raise exception 'a collected numeric sticker was reused';
+  exception when sqlstate 'PT409' then
+    null;
+  end;
+  perform public.workshop_receive(another,'[{"type":"ski","label":"9100003"}]');
+  if public.workshop_queue('','all')->'labels'->>0 is distinct from '9100004' then
+    raise exception 'sticker counter did not advance after intake';
+  end if;
   perform public.workshop_manage_planning('week-template', jsonb_build_object('sessions',jsonb_build_array(
     jsonb_build_object('start',time_a + interval '7 days','end',time_a + interval '7 days 3 hours'),
     jsonb_build_object('start',time_a + interval '12 days' - interval '8 hours','end',time_a + interval '12 days' - interval '3 hours'),
