@@ -13,6 +13,7 @@ const messages = {
   day_absent: 'Hef de afwezigheid van deze dag op om de werkblokken te wijzigen.',
   invalid_session: 'Kies geldige onderhoudsuren in blokken van 30 minuten.',
   overlapping_session: 'Dit onderhoudsmoment overlapt met een bestaande sessie.',
+  sticker_number_used: 'Dit stickernummer is al voorbij. Vernieuw de Werkvoorraad voor het volgende nummer.',
   duplicate_label: 'Dit materiaallabel is al actief. Kies een vrij label.',
   invalid_items: 'Controleer de ontvangen materiaalaantallen en labels.',
   invalid_status: 'Die statuswijziging is niet mogelijk. Vernieuw de werkvoorraad.',
