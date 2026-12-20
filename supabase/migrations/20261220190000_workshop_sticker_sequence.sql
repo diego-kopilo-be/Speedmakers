@@ -45,24 +45,16 @@ begin
   select min(i.label::numeric), max(i.label::numeric), count(*), count(distinct i.label::numeric)
   into first_number, last_number, numeric_count, distinct_numeric_count
   from jsonb_to_recordset(p_items) as i(label text)
-  where i.label ~ '^[0-9]+
-  select p_booking, i.label, i.type, i.brand, i.color, i.notes
-  from jsonb_to_recordset(p_items) as i(label text,type text,brand text,color text,notes text);
-  if last_number is not null then
-    update public.workshop_sticker_counter set last_used = last_number;
-  end if;
-  update public.bookings set status = 'received', skis = received_skis, snowboards = received_snowboards where id = p_booking;
-exception when unique_violation then
-  raise sqlstate 'PT409' using message = 'duplicate_label';
-end
-$function$
-;
+  where i.label ~ '^[0-9]+$';
   if numeric_count <> distinct_numeric_count or first_number <= previous_number then
     raise sqlstate 'PT409' using message = 'sticker_number_used';
   end if;
   insert into public.booking_items(booking_id,label,type,brand,color,notes)
   select p_booking, i.label, i.type, i.brand, i.color, i.notes
   from jsonb_to_recordset(p_items) as i(label text,type text,brand text,color text,notes text);
+  if last_number is not null then
+    update public.workshop_sticker_counter set last_used = last_number;
+  end if;
   update public.bookings set status = 'received', skis = received_skis, snowboards = received_snowboards where id = p_booking;
 exception when unique_violation then
   raise sqlstate 'PT409' using message = 'duplicate_label';
