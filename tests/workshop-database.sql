@@ -148,10 +148,28 @@ begin
     raise exception 'outbox did not schedule retry';
   end if;
   perform public.workshop_item_status(first_item,'collected');
+  if exists (select 1 from public.workshop_excel_exports where booking_id=booking) then
+    raise exception 'partial pickup was queued for Excel';
+  end if;
   if jsonb_array_length(public.workshop_queue('workshop-test@example.org','ready')->'bookings'->0->'items') <> 1 then
     raise exception 'collected item still visible in the open queue';
   end if;
   if public.workshop_item_status(second_item,'collected') <> 'collected' then raise exception 'booking did not become collected'; end if;
+  update public.bookings set status='collected' where id=booking;
+  if (select count(*) from public.workshop_excel_exports where booking_id=booking) <> 1 then
+    raise exception 'completed pickup did not create exactly one Excel export';
+  end if;
+  declare export_entry jsonb := public.workshop_claim_excel_export();
+  begin
+    if export_entry->>'booking_id' is distinct from booking::text or
+      export_entry->>'skis' is distinct from '1' or export_entry->>'snowboards' is distinct from '1' then
+      raise exception 'Excel export did not use received quantities';
+    end if;
+    perform public.workshop_finish_excel_export(booking,(export_entry->>'lease')::uuid,true);
+    if not exists (select 1 from public.workshop_excel_exports where booking_id=booking and delivered_at is not null) then
+      raise exception 'Excel delivery acknowledgment was not recorded';
+    end if;
+  end;
   if jsonb_array_length(public.workshop_search_bookings('SM-' || (mail->'payload'->>'reference'),'history',1)->0->'collected_items') is distinct from 2 then
     raise exception 'collected items missing from reservation history';
   end if;
