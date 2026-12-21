@@ -2,7 +2,7 @@ create table public.workshop_excel_exports (
   booking_id uuid primary key references public.bookings(id) on delete cascade,
   queued_at timestamptz not null default statement_timestamp(),
   next_attempt_at timestamptz not null default statement_timestamp(),
-  delivered_at timestamptz,
+  sent_at timestamptz,
   attempts integer not null default 0,
   lease uuid,
   lease_until timestamptz
@@ -12,7 +12,7 @@ alter table public.workshop_excel_exports enable row level security;
 revoke all on public.workshop_excel_exports from public, anon, authenticated;
 grant select, update on public.workshop_excel_exports to service_role;
 create index workshop_excel_exports_pending on public.workshop_excel_exports(next_attempt_at)
-  where delivered_at is null;
+  where sent_at is null;
 
 create function public.workshop_queue_excel_export()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -33,7 +33,7 @@ returns jsonb language sql set search_path = '' as $$
     select e.booking_id
     from public.workshop_excel_exports e
     join public.bookings b on b.id = e.booking_id
-    where e.delivered_at is null and e.next_attempt_at <= statement_timestamp()
+    where e.sent_at is null and e.next_attempt_at <= statement_timestamp()
       and (e.lease_until is null or e.lease_until < statement_timestamp())
       and b.status = 'collected' and b.anonymized_at is null
     order by e.queued_at, e.booking_id
@@ -51,10 +51,10 @@ returns jsonb language sql set search_path = '' as $$
   from claimed c join public.bookings b on b.id = c.booking_id;
 $$;
 
-create function public.workshop_finish_excel_export(p_booking uuid,p_lease uuid,p_delivered boolean)
+create function public.workshop_finish_excel_export(p_booking uuid,p_lease uuid,p_sent boolean)
 returns void language sql set search_path = '' as $$
   update public.workshop_excel_exports
-  set delivered_at = case when p_delivered then statement_timestamp() else null end,
+  set sent_at = case when p_sent then statement_timestamp() else null end,
     next_attempt_at = statement_timestamp() + least(60, power(2, least(attempts,6))) * interval '1 minute',
     lease = null, lease_until = null
   where booking_id = p_booking and lease = p_lease;

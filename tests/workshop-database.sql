@@ -166,8 +166,8 @@ begin
       raise exception 'Excel export did not use received quantities';
     end if;
     perform public.workshop_finish_excel_export(booking,(export_entry->>'lease')::uuid,true);
-    if not exists (select 1 from public.workshop_excel_exports where booking_id=booking and delivered_at is not null) then
-      raise exception 'Excel delivery acknowledgment was not recorded';
+    if not exists (select 1 from public.workshop_excel_exports where booking_id=booking and sent_at is not null) then
+      raise exception 'Excel email acknowledgment was not recorded';
     end if;
   end;
   if jsonb_array_length(public.workshop_search_bookings('SM-' || (mail->'payload'->>'reference'),'history',1)->0->'collected_items') is distinct from 2 then
