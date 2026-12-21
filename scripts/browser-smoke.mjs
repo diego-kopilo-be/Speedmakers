@@ -147,10 +147,10 @@ try {
       assert.equal(data.action, 'receive');
       assert.equal(data.id, booking.id);
       assert.equal(data.skis, 1);
-      assert.equal(data.items[0].label, '1');
+      assert.deepEqual(data.items, [{ label: '1', brand: 'Testmerk', color: '', notes: 'Controleer de bindingen' }]);
       booking.skis = data.skis;
       booking.status = 'received';
-      booking.items = [{ id: 'item-1', label: '1', type: 'ski', status: 'received' }];
+      booking.items = [{ id: 'item-1', ...data.items[0], type: 'ski', status: 'received' }];
       return route.fulfill({ json: { saved: true } });
     }
     if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
@@ -245,11 +245,15 @@ try {
   assert.equal(await bench.getByLabel('Merk').first().isVisible(), false);
   await bench.getByLabel('Ontvangen paar ski’s').fill('1');
   await page.waitForFunction(() => document.querySelectorAll('#werkvoorraad input[name=label]').length === 1);
+  await bench.getByText('Meer gegevens', { exact: true }).tap();
+  await bench.getByLabel('Merk', { exact: true }).fill('Testmerk');
+  await bench.getByLabel('Opmerking', { exact: true }).fill('Controleer de bindingen');
   const saving = page.waitForResponse(response => response.url().endsWith('/api/workshop-admin') &&
     response.request().method() === 'POST' && response.request().postDataJSON().action === 'receive');
-  await bench.getByRole('button', { name: 'Ontvangst bevestigen' }).click();
+  await bench.getByRole('button', { name: 'Ontvangst bevestigen' }).tap();
   assert.ok((await saving).ok());
   await bench.getByRole('heading', { name: 'Label 1 · Paar ski’s' }).waitFor();
+  await bench.getByText('Testmerk · Controleer de bindingen', { exact: true }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const working = bench.getByRole('button', { name: 'In onderhoud', exact: true });
   assert.equal(await working.getAttribute('data-status'), 'working');
