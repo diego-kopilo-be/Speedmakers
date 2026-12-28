@@ -386,26 +386,32 @@ document.querySelector('#verzendingen').addEventListener('toggle', event => {
 document.addEventListener('workshop:signed-out', () => { outbox.replaceChildren(); outboxFeedback.textContent = ''; });
 
 
-// Keep Excel calls independent of the 30-second operational dashboard refresh.
-const totalsButton = document.querySelector('#workshop-totals-refresh');
+// Read the daily snapshot independently of the operational dashboard refresh.
 const totalsMessage = document.querySelector('#workshop-totals-message');
 const totalSkis = document.querySelector('#workshop-total-skis');
 const totalSnowboards = document.querySelector('#workshop-total-snowboards');
 const totalsFormatter = new Intl.NumberFormat('nl-BE');
 let lastTotalsAttempt = 0;
+let lastTotalsDay = '';
+const totalsDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+function totalsSyncWindow() {
+  const p = Object.fromEntries(totalsDay.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  const date = Date.UTC(+p.year, +p.month - 1, +p.day);
+  return new Date(date - (+p.hour * 60 + +p.minute < 365 ? 86400000 : 0)).toISOString().slice(0, 10);
+}
 let totalsRequest;
 function clearTotals(message) {
   totalSkis.textContent = '–';
   totalSnowboards.textContent = '–';
   totalsMessage.textContent = message;
 }
-async function loadExcelTotals(force = false) {
+async function loadExcelTotals() {
   if (panel.hidden || document.hidden || document.querySelector('#overzicht').hidden || totalsRequest) return;
-  if (!force && Date.now() - lastTotalsAttempt < 300000) return;
+  const day = totalsSyncWindow();
+  if (lastTotalsDay === day || Date.now() - lastTotalsAttempt < 300000) return;
   lastTotalsAttempt = Date.now();
   const controller = new AbortController();
   totalsRequest = controller;
-  totalsButton.disabled = true;
   try {
     const data = await request(api + '?excel-totals', undefined, controller.signal);
     if (controller.signal.aborted || panel.hidden) return;
@@ -415,7 +421,8 @@ async function loadExcelTotals(force = false) {
     }
     totalSkis.textContent = totalsFormatter.format(data.skis);
     totalSnowboards.textContent = totalsFormatter.format(data.snowboards);
-    totalsMessage.textContent = 'Excel · gecontroleerd ' + displayDateTime.format(new Date(data.checkedAt));
+    totalsMessage.textContent = (data.stale ? 'Excel · laatste synchronisatie (verouderd) ' : 'Excel · bijgewerkt ') + displayDateTime.format(new Date(data.checkedAt));
+    lastTotalsDay = day;
   } catch (error) {
     if (!controller.signal.aborted) {
       clearTotals('Excel-totalen tijdelijk niet beschikbaar.');
@@ -424,11 +431,9 @@ async function loadExcelTotals(force = false) {
   } finally {
     if (totalsRequest === controller) {
       totalsRequest = undefined;
-      totalsButton.disabled = false;
     }
   }
 }
-totalsButton.addEventListener('click', () => { void loadExcelTotals(true); });
 document.addEventListener('workshop:signed-in', () => { void loadExcelTotals(); });
 document.addEventListener('workshop:refresh-appointments', () => { void loadExcelTotals(); });
 document.addEventListener('workshop:view', event => { if (event.detail === 'overzicht') void loadExcelTotals(); });
@@ -436,6 +441,6 @@ document.addEventListener('workshop:signed-out', () => {
   totalsRequest?.abort();
   totalsRequest = undefined;
   lastTotalsAttempt = 0;
-  totalsButton.disabled = false;
+  lastTotalsDay = '';
   clearTotals('Excel-totalen laden…');
 });
