@@ -12,6 +12,7 @@ import { changeWorkbench, readQueue, readOverview } from '../src/lib/workbench-s
 import { tryNotificationDelivery } from '../src/lib/outbox-server.mjs';
 import { uuidPattern } from '../src/lib/booking-server.mjs';
 import { rpc } from '../src/lib/workshop-server.mjs';
+import { readExcelTotals } from '../src/lib/excel-totals-server.mjs';
 
 function cookie(token, maxAge) {
   return sessionCookie + '=' + token + '; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=' + maxAge;
@@ -26,6 +27,7 @@ export default async function handler(req, res) {
       await requireAdmin(token, config);
       const params = new URL(req.url, 'https://speedmakers.eu').searchParams;
       if (params.has('notifications')) return res.status(200).json(await rpc('workshop_notifications_admin', { p_action: 'list', p_id: null }, config));
+      if (params.has('excel-totals')) return res.status(200).json(await readExcelTotals());
       if (params.has('overview')) return res.status(200).json(await readOverview(config));
       if (params.has('week')) return res.status(200).json(await readWeek(params.get('week'), config));
       return res.status(200).json(await bookingHistory(config, new URLSearchParams()));

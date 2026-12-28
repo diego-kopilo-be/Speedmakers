@@ -384,3 +384,58 @@ document.querySelector('#verzendingen').addEventListener('toggle', event => {
   if (event.currentTarget.open && !panel.hidden) void loadOutbox();
 });
 document.addEventListener('workshop:signed-out', () => { outbox.replaceChildren(); outboxFeedback.textContent = ''; });
+
+
+// Keep Excel calls independent of the 30-second operational dashboard refresh.
+const totalsButton = document.querySelector('#workshop-totals-refresh');
+const totalsMessage = document.querySelector('#workshop-totals-message');
+const totalSkis = document.querySelector('#workshop-total-skis');
+const totalSnowboards = document.querySelector('#workshop-total-snowboards');
+const totalsFormatter = new Intl.NumberFormat('nl-BE');
+let lastTotalsAttempt = 0;
+let totalsRequest;
+function clearTotals(message) {
+  totalSkis.textContent = '–';
+  totalSnowboards.textContent = '–';
+  totalsMessage.textContent = message;
+}
+async function loadExcelTotals(force = false) {
+  if (panel.hidden || document.hidden || document.querySelector('#overzicht').hidden || totalsRequest) return;
+  if (!force && Date.now() - lastTotalsAttempt < 300000) return;
+  lastTotalsAttempt = Date.now();
+  const controller = new AbortController();
+  totalsRequest = controller;
+  totalsButton.disabled = true;
+  try {
+    const data = await request(api + '?excel-totals', undefined, controller.signal);
+    if (controller.signal.aborted || panel.hidden) return;
+    if (!data.available) {
+      clearTotals(data.reason === 'not-configured' ? 'Excel-totalen nog niet gekoppeld.' : 'Excel-totalen tijdelijk niet beschikbaar.');
+      return;
+    }
+    totalSkis.textContent = totalsFormatter.format(data.skis);
+    totalSnowboards.textContent = totalsFormatter.format(data.snowboards);
+    totalsMessage.textContent = 'Excel · gecontroleerd ' + displayDateTime.format(new Date(data.checkedAt));
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      clearTotals('Excel-totalen tijdelijk niet beschikbaar.');
+      if (error.status === 401) handleError(error);
+    }
+  } finally {
+    if (totalsRequest === controller) {
+      totalsRequest = undefined;
+      totalsButton.disabled = false;
+    }
+  }
+}
+totalsButton.addEventListener('click', () => { void loadExcelTotals(true); });
+document.addEventListener('workshop:signed-in', () => { void loadExcelTotals(); });
+document.addEventListener('workshop:refresh-appointments', () => { void loadExcelTotals(); });
+document.addEventListener('workshop:view', event => { if (event.detail === 'overzicht') void loadExcelTotals(); });
+document.addEventListener('workshop:signed-out', () => {
+  totalsRequest?.abort();
+  totalsRequest = undefined;
+  lastTotalsAttempt = 0;
+  totalsButton.disabled = false;
+  clearTotals('Excel-totalen laden…');
+});

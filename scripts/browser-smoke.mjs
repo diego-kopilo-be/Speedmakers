@@ -155,6 +155,7 @@ try {
     }
     if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
     const params = new URL(req.url()).searchParams;
+    if (params.has('excel-totals')) return route.fulfill({ json: { available: true, skis: 36, snowboards: 8, checkedAt: '2026-12-28T10:00:00Z' } });
     if (params.has('week')) return route.fulfill({ json: week });
     if (params.has('overview')) return route.fulfill({ json: {
       drop: [], pickup: [], planned: Number(booking.status === 'planned'),
@@ -173,6 +174,9 @@ try {
   const tiles = page.getByRole('navigation', { name: 'Werkplaatstaken' });
   await tiles.waitFor();
   assert.equal(await tiles.getByRole('link').count(), 4);
+  await page.waitForFunction(() => document.querySelector('#workshop-total-skis').textContent === '36');
+  assert.equal(await page.locator('#workshop-total-snowboards').textContent(), '8');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await page.locator('.workshop-brand').evaluate(el => getComputedStyle(el).color), 'rgb(184, 32, 24)');
   assert.equal(await tiles.locator('.workshop-tile-symbol').first().evaluate(el => getComputedStyle(el).color), 'rgb(184, 32, 24)');
   await page.locator('#workshop-overview .workshop-flow-link[data-status="ready"]').first().waitFor();

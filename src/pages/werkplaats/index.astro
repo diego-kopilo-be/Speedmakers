@@ -49,6 +49,23 @@ const tiles = [
             </a>
           ))}
         </nav>
+        <section class="workshop-totals" aria-labelledby="workshop-totals-heading">
+          <div class="workshop-totals-heading">
+            <h3 id="workshop-totals-heading">Behandeld en afgehaald</h3>
+            <button type="button" class="secondary workshop-totals-refresh" id="workshop-totals-refresh">Vernieuw</button>
+          </div>
+          <div class="workshop-totals-grid">
+            <div class="workshop-total-card">
+              <strong id="workshop-total-skis">–</strong>
+              <span>Paar ski’s</span>
+            </div>
+            <div class="workshop-total-card">
+              <strong id="workshop-total-snowboards">–</strong>
+              <span>Snowboards</span>
+            </div>
+          </div>
+          <p id="workshop-totals-message" role="status">Excel-totalen laden…</p>
+        </section>
         <div id="workshop-overview"></div>
       </section>
       <section id="reservaties" data-workshop-view hidden>
