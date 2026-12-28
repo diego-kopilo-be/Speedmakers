@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "prebuild": "node --input-type=module -e \"if (process.env.VERCEL_ENV === 'preview' && process.env.WORKSHOP_EXCEL_TOTALS_URL) { const { readExcelTotals } = await import('./src/lib/excel-totals-server.mjs'); const result = await readExcelTotals({ fetcher: async (url, options) => { const response = await fetch(url, options); console.log('KPI source HTTP', response.status, 'type', response.headers.get('content-type')?.split(';')[0] ?? 'none', 'redirect host', response.headers.get('location') ? new URL(response.headers.get('location'), url).hostname : 'none'); return response; } }); if (!result.available || result.skis !== 32 || result.snowboards !== 31) throw new Error('Daily aggregate snapshot validation did not match verified Excel totals'); console.log('Daily aggregate snapshot validation passed'); }\""
   },
   "dependencies": {
     "astro": "^5.0.0"
