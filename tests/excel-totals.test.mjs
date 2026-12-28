@@ -2,27 +2,45 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readExcelTotals } from '../src/lib/excel-totals-server.mjs';
 
-test('returns exact Excel totals, not booking totals or customer data', async () => {
-  const result = await readExcelTotals({ url: 'https://example.test/flow?sig=secret', fetcher: async (url, options) => {
-    assert.equal(url.protocol, 'https:');
-    assert.equal(options.method, 'POST');
-    assert.equal(options.redirect, 'error');
-    return Response.json({ skis: 36, snowboards: 0, privateDetail: 'not returned' });
-  } });
-  assert.equal(result.available, true);
-  assert.equal(result.skis, 36);
-  assert.equal(result.snowboards, 0);
-  assert.ok(Number.isFinite(Date.parse(result.checkedAt)));
-  assert.equal(result.privateDetail, undefined);
-});
+const snapshotUrl = 'https://tenant-my.sharepoint.com/:u:/g/test?e=example';
+const now = Date.parse('2026-12-28T20:00:00Z');
+const updatedAt = '2026-12-28T19:58:24.2231474Z';
 
+test('downloads only aggregate totals and uses the actual snapshot timestamp', async () => {
+  const result = await readExcelTotals({ url: snapshotUrl, now, fetcher: async (url, options) => {
+    assert.equal(url.protocol, 'https:');
+    assert.equal(url.searchParams.get('download'), '1');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'manual');
+    return Response.json({ skis: 36, snowboards: 0, updatedAt, privateDetail: 'not returned' });
+  } });
+  assert.deepEqual(result, { available: true, skis: 36, snowboards: 0, checkedAt: '2026-12-28T19:58:24.223Z', stale: false });
+});
+test('only same-host HTTPS redirects are accepted', async () => {
+  let calls = 0;
+  const r = await readExcelTotals({ url: snapshotUrl, now, fetcher: async url => {
+    calls++;
+    return calls === 1 ? Response.redirect('https://tenant-my.sharepoint.com/download', 302)
+      : Response.json({ skis: 32, snowboards: 31, updatedAt });
+  } });
+  assert.equal(r.available, true);
+  assert.equal(calls, 2);
+  assert.deepEqual(await readExcelTotals({ url: snapshotUrl, now, fetcher: async () => Response.redirect('https://example.test/other', 302) }), { available: false, reason: 'unavailable' });
+});
+test('stale snapshots retain counts but are marked outdated', async () => {
+  const r = await readExcelTotals({ url: snapshotUrl, now, fetcher: async () => Response.json({ skis: 32, snowboards: 31, updatedAt: '2026-12-25T06:00:00Z' }) });
+  assert.equal(r.stale, true);
+  assert.equal(r.skis, 32);
+});
 test('missing configuration, invalid totals and upstream failure do not imply zero', async () => {
   assert.deepEqual(await readExcelTotals({ url: '' }), { available: false, reason: 'not-configured' });
-  for (const payload of [{ skis: -1, snowboards: 2 }, { skis: '3', snowboards: 2 }, { skis: 1.1, snowboards: 2 }, {}]) {
-    assert.deepEqual(await readExcelTotals({ url: 'https://example.test', fetcher: async () => Response.json(payload) }), { available: false, reason: 'unavailable' });
+  for (const payload of [{ skis: -1, snowboards: 2, updatedAt }, { skis: '3', snowboards: 2, updatedAt }, { skis: 1.1, snowboards: 2, updatedAt }, {}, { skis: 1, snowboards: 2 }, { skis: 1, snowboards: 2, updatedAt: '2027-01-01' }]) {
+    assert.deepEqual(await readExcelTotals({ url: snapshotUrl, now, fetcher: async () => Response.json(payload) }), { available: false, reason: 'unavailable' });
   }
-  assert.deepEqual(await readExcelTotals({ url: 'http://example.test', fetcher: () => assert.fail() }), { available: false, reason: 'unavailable' });
-  assert.deepEqual(await readExcelTotals({ url: 'https://example.test', fetcher: async () => { throw Error('secret'); } }), { available: false, reason: 'unavailable' });
+  assert.deepEqual(await readExcelTotals({ url: 'http://tenant.sharepoint.com', fetcher: () => assert.fail() }), { available: false, reason: 'unavailable' });
+  assert.deepEqual(await readExcelTotals({ url: 'https://example.test', fetcher: () => assert.fail() }), { available: false, reason: 'unavailable' });
+  assert.deepEqual(await readExcelTotals({ url: snapshotUrl, fetcher: async () => { throw Error('secret'); } }), { available: false, reason: 'unavailable' });
+  assert.deepEqual(await readExcelTotals({ url: snapshotUrl, fetcher: async () => new Response('<html>Sign in</html>') }), { available: false, reason: 'unavailable' });
 });
 
 import { readFileSync } from 'node:fs';
