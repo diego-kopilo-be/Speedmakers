@@ -173,6 +173,11 @@ try {
   const tiles = page.getByRole('navigation', { name: 'Werkplaatstaken' });
   await tiles.waitFor();
   assert.equal(await tiles.getByRole('link').count(), 4);
+  assert.equal(await page.locator('.workshop-brand').evaluate(el => getComputedStyle(el).color), 'rgb(184, 32, 24)');
+  assert.equal(await tiles.locator('.workshop-tile-symbol').first().evaluate(el => getComputedStyle(el).color), 'rgb(184, 32, 24)');
+  await page.locator('#workshop-overview .workshop-flow-link[data-status="ready"]').first().waitFor();
+  assert.equal(await page.locator('#workshop-overview .workshop-flow-link[data-status="ready"] .workshop-badge').first().evaluate(el => getComputedStyle(el).color), 'rgb(22, 72, 45)');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.getByRole('link', { name: /Afhalen gepland/ }).click();
   await page.getByRole('heading', { name: 'Afhalen gepland' }).waitFor();
   await page.locator('#booking-results').getByText(/Afhalen ·/).waitFor();
