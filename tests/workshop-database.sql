@@ -148,6 +148,11 @@ begin
     raise exception 'outbox did not schedule retry';
   end if;
   perform public.workshop_item_status(first_item,'collected');
+  if public.workshop_kpi_get()->'settings' is distinct from 'null'::jsonb then raise exception 'KPI unexpectedly configured'; end if;
+  if exists (select 1 from public.workshop_kpi_pickups) then raise exception 'pickup before cutover counted'; end if;
+  perform public.workshop_kpi_save(0,32,31,2000,2500,500);
+  perform public.workshop_item_status(first_item,'collected');
+  if (public.workshop_kpi_get()->>'new_skis')::integer <> 0 then raise exception 'historic pickup counted twice'; end if;
   if exists (select 1 from public.workshop_excel_exports where booking_id=booking) then
     raise exception 'partial pickup was queued for Excel';
   end if;
@@ -155,6 +160,27 @@ begin
     raise exception 'collected item still visible in the open queue';
   end if;
   if public.workshop_item_status(second_item,'collected') <> 'collected' then raise exception 'booking did not become collected'; end if;
+  perform public.workshop_item_status(second_item,'collected');
+  if (public.workshop_kpi_get()->>'total_snowboards')::integer <> 32 or (public.workshop_kpi_get()->>'total_skis')::integer <> 32 then
+    raise exception 'KPI pickup counted incorrectly';
+  end if;
+  if (public.workshop_kpi_get()->>'total_cents')::bigint <> 144500 then raise exception 'wrong KPI amount'; end if;
+  declare entry_id uuid := gen_random_uuid(); cutoff text := public.workshop_kpi_get()->'settings'->>'cutover_at';
+  begin
+    perform public.workshop_kpi_add_extra(entry_id,'Test herstelling',750);
+    perform public.workshop_kpi_add_extra(entry_id,'Test herstelling',750);
+    if (public.workshop_kpi_get()->>'extra_total_cents')::bigint <> 1250 then raise exception 'duplicate manual entry'; end if;
+    perform public.workshop_kpi_void_extra(entry_id);
+    perform public.workshop_kpi_void_extra(entry_id);
+    if (public.workshop_kpi_get()->>'extra_total_cents')::bigint <> 500 then raise exception 'manual correction incorrect'; end if;
+    perform public.workshop_kpi_save(1,33,31,2000,2500,500);
+    if public.workshop_kpi_get()->'settings'->>'cutover_at' is distinct from cutoff or (public.workshop_kpi_get()->>'total_snowboards')::integer <> 32 then raise exception 'editing reset historical count'; end if;
+    begin
+      perform public.workshop_kpi_save(1,33,31,2000,2500,500);
+      raise exception 'stale settings accepted';
+    exception when sqlstate 'PT409' then null;
+    end;
+  end;
   update public.bookings set status='collected' where id=booking;
   if (select count(*) from public.workshop_excel_exports where booking_id=booking) <> 1 then
     raise exception 'completed pickup did not create exactly one Excel export';
@@ -176,6 +202,7 @@ begin
   perform public.workshop_finish_notification(n.id,n.lease,null,'retry')
     from public.notifications n where n.booking_id=booking and n.lease is not null;
   perform public.workshop_notifications_admin('anonymize',booking);
+  if (public.workshop_kpi_get()->>'new_snowboards')::integer <> 1 then raise exception 'KPI lost during anonymization'; end if;
   if (select internal_notes from public.bookings where id=booking) is distinct from '' then
     raise exception 'anonymization retained an internal note';
   end if;
@@ -259,7 +286,14 @@ begin
     or has_function_privilege('authenticated','public.workshop_create_web_booking(jsonb,uuid,text)','EXECUTE')
     or has_function_privilege('authenticated','public.workshop_admin_pickup(uuid,timestamptz,timestamptz)','EXECUTE')
     or has_function_privilege('authenticated','public.workshop_overview()','EXECUTE')
-    or has_function_privilege('authenticated','public.workshop_set_internal_notes(uuid,text,text)','EXECUTE') then
+    or has_function_privilege('authenticated','public.workshop_set_internal_notes(uuid,text,text)','EXECUTE')
+    or has_function_privilege('anon','public.workshop_kpi_get()','EXECUTE')
+    or has_function_privilege('authenticated','public.workshop_kpi_save(integer,integer,integer,integer,integer,bigint)','EXECUTE')
+    or has_function_privilege('authenticated','public.workshop_kpi_add_extra(uuid,text,integer)','EXECUTE')
+    or has_function_privilege('anon','public.workshop_kpi_void_extra(uuid)','EXECUTE')
+    or has_table_privilege('authenticated','public.workshop_kpi_settings','SELECT')
+    or has_table_privilege('anon','public.workshop_kpi_pickups','SELECT')
+    or has_table_privilege('authenticated','public.workshop_kpi_extras','SELECT') then
     raise exception 'A privileged workshop table or procedure is accessible from the browser';
   end if;
 end $$;

@@ -1,3 +1,4 @@
+import { bindKpi } from './workshop-kpi-browser.mjs';
 import {
   bindDropSlots, bookingContactDetails, bookingInternalNote, bookingStatusLabels, dateFormatter, displayDateTime, pickupContactActions, pickupEditor, request, reservationInput, timeFormatter, whatsAppUrl,
 } from './workshop-browser.mjs';
@@ -338,6 +339,8 @@ function refreshAppointments() {
 document.addEventListener('visibilitychange', refreshAppointments);
 window.addEventListener('focus', refreshAppointments);
 window.setInterval(refreshAppointments, 30000);
+
+bindKpi(handleError);
 
 showPanel().catch(error => {
   handleError(error);

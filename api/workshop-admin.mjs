@@ -5,6 +5,7 @@ import {
   configFromEnvironment, jsonBody, prepareResponse, requestScope, requireSameOrigin, sendError, WorkshopError,
 } from '../src/lib/workshop-server.mjs';
 
+import { changeKpi, readKpi } from '../src/lib/kpi-server.mjs';
 import { changePlanning, readWeek } from '../src/lib/planning-server.mjs';
 
 import { changeWorkbench, readQueue, readOverview } from '../src/lib/workbench-server.mjs';
@@ -26,6 +27,7 @@ export default async function handler(req, res) {
       await requireAdmin(token, config);
       const params = new URL(req.url, 'https://speedmakers.eu').searchParams;
       if (params.has('notifications')) return res.status(200).json(await rpc('workshop_notifications_admin', { p_action: 'list', p_id: null }, config));
+      if (params.has('kpi')) return res.status(200).json(await readKpi(config));
       if (params.has('overview')) return res.status(200).json(await readOverview(config));
       if (params.has('week')) return res.status(200).json(await readWeek(params.get('week'), config));
       return res.status(200).json(await bookingHistory(config, new URLSearchParams()));
@@ -67,6 +69,7 @@ export default async function handler(req, res) {
       if (result.status === 'ready') await tryNotificationDelivery(config);
       return res.status(200).json(result);
     }
+    if (input.area === 'kpi') return res.status(200).json(await changeKpi(input, config));
     if (input.area === 'planning') return res.status(200).json(await changePlanning(input, config));
     const result = await adminBooking(input, config);
     if (input.action === 'schedule-pickup' || (input.action === 'create' && !result.duplicate)) {

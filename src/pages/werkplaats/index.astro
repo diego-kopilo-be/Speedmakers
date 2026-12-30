@@ -2,6 +2,7 @@
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import WorkshopBench from '../../components/WorkshopBench.astro';
 import WorkshopPlanning from '../../components/WorkshopPlanning.astro';
+import WorkshopKpi from '../../components/WorkshopKpi.astro';
 import WorkshopBookingFields from '../../components/WorkshopBookingFields.astro';
 import '../../styles/workshop.css';
 import '../../styles/workshop-admin.css';
@@ -11,6 +12,7 @@ const tiles = [
   { href: '#reservaties', title: 'Reservaties', stat: 'planned', label: 'te ontvangen', symbol: 'booking' },
   { href: '#planning', title: 'Planning', stat: 'capacity', label: 'uur vrij deze week', symbol: 'calendar' },
   { href: '#instellingen', title: 'Instellingen', symbol: 'settings' },
+  { href: '#kpi', title: 'KPI', symbol: 'kpi' },
 ];
 ---
 <SiteLayout title="Werkplaats" description="Speedmakers-beheeromgeving" privatePage compact>
@@ -39,9 +41,9 @@ const tiles = [
         <h2 tabindex="-1">Overzicht</h2>
         <nav class="workshop-tiles" aria-label="Werkplaatstaken">
           {tiles.map(({ href, title, stat, label, symbol }) => (
-            <a class="workshop-tile" href={href}>
+            <a class:list={['workshop-tile', { 'workshop-tile-kpi': symbol === 'kpi' }]} href={href}>
               <span class="workshop-tile-symbol" aria-hidden="true">
-                {symbol === 'work' ? '▤' : symbol === 'booking' ? '☷' : symbol === 'calendar' ? '▦' : '⚙'}
+                {symbol === 'work' ? '▤' : symbol === 'booking' ? '☷' : symbol === 'calendar' ? '▦' : symbol === 'kpi' ? '▥' : '⚙'}
               </span>
               <strong>{title}</strong>
               {stat && <span class="workshop-tile-stat"><b data-workshop-stat={stat}>–</b> {label}</span>}
@@ -93,6 +95,7 @@ const tiles = [
           <button id="booking-next" type="button" class="secondary">Volgende</button>
         </div>
       </section>
+      <WorkshopKpi />
       <WorkshopBench />
       <WorkshopPlanning>
         <details class="workshop-disclosure" id="verzendingen">

@@ -8,6 +8,9 @@ export class WorkshopError extends Error {
 }
 
 const messages = {
+  kpi_settings_changed: 'De instellingen zijn intussen gewijzigd. Vernieuw de KPI-pagina en probeer opnieuw.',
+  kpi_setup_required: 'Activeer eerst de beginsituatie.',
+  kpi_extra_changed: 'Deze registratie is intussen gewijzigd. Vernieuw de KPI-pagina.',
   slot_unavailable: 'Dit tijdslot is niet meer beschikbaar. Kies een ander moment.',
   request_conflict: 'Deze aanvraag is al verwerkt. Start een nieuwe reservatie om verder te gaan.',
   day_absent: 'Hef de afwezigheid van deze dag op om de werkblokken te wijzigen.',
