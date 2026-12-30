@@ -1,0 +1,51 @@
+<section id="kpi" data-workshop-view hidden>
+  <div class="workshop-section-heading">
+    <h2 tabindex="-1">KPI</h2>
+    <button id="kpi-refresh" class="secondary" type="button">Vernieuwen</button>
+  </div>
+  <p id="kpi-feedback" role="status"></p>
+  <div id="kpi-dashboard" hidden>
+    <div class="workshop-kpi-grid">
+      <article class="workshop-kpi-card">
+        <span>Afgehaalde paren ski’s</span><strong id="kpi-skis">–</strong>
+        <b id="kpi-ski-amount">–</b><small id="kpi-ski-new"></small>
+      </article>
+      <article class="workshop-kpi-card">
+        <span>Afgehaalde snowboards</span><strong id="kpi-snowboards">–</strong>
+        <b id="kpi-board-amount">–</b><small id="kpi-board-new"></small>
+      </article>
+      <article class="workshop-kpi-card">
+        <span>Extra onderhoud en herstellingen</span><strong id="kpi-extra-total">–</strong>
+      </article>
+      <article class="workshop-kpi-card workshop-kpi-total">
+        <span>Totaal berekend bedrag</span><strong id="kpi-total">–</strong>
+      </article>
+    </div>
+    <p class="workshop-kpi-caption" id="kpi-period"></p>
+    <p class="workshop-kpi-caption">Berekend op basis van de ingestelde tarieven en ingevoerde extra’s. Dit is geen overzicht van ontvangen betalingen.</p>
+  </div>
+  <details class="workshop-disclosure" id="kpi-settings" hidden>
+    <summary>Beginsituatie en tarieven</summary>
+    <form id="kpi-settings-form">
+      <p id="kpi-setup-note">Vul alle materiaal in dat al afgehaald is op het moment van activeren, ook gedeeltelijke afhalingen. Daarna wordt elke nieuwe afhaling automatisch geteld.</p>
+      <div class="workshop-kpi-fields">
+        <label>Beginaantal paren ski’s<input name="skis" type="number" min="0" max="1000000" step="1" required /></label>
+        <label>Beginaantal snowboards<input name="snowboards" type="number" min="0" max="1000000" step="1" required /></label>
+        <label>Tarief per paar ski’s (€)<input name="skiPrice" type="number" min="0" max="10000" step="0.01" value="20" required /></label>
+        <label>Tarief per snowboard (€)<input name="boardPrice" type="number" min="0" max="10000" step="0.01" value="25" required /></label>
+      </div>
+      <label>Extra onderhoud vóór activering (€)<input name="extra" type="number" min="0" max="10000000" step="0.01" value="0" required /></label>
+      <p class="workshop-kpi-caption">Tariefwijzigingen herberekenen alle aantallen. Geef hier alleen extra bedragen bovenop het standaardtarief in.</p>
+      <button id="kpi-save" type="submit">Beginsituatie activeren</button>
+    </form>
+  </details>
+  <section id="kpi-extras" hidden>
+    <h3>Extra onderhoud &amp; herstellingen</h3>
+    <form id="kpi-extra-form">
+      <label>Omschrijving (zonder klantgegevens)<input name="description" maxlength="120" placeholder="Bijv. herstelling belag" required /></label>
+      <label>Extra bedrag (€)<input name="amount" type="number" min="0.01" max="10000" step="0.01" required /></label>
+      <button type="submit">Bedrag toevoegen</button>
+    </form>
+    <div id="kpi-extra-list"></div>
+  </section>
+</section>

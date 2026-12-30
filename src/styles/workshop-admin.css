@@ -341,3 +341,54 @@
   text-decoration: none;
 }
 .workshop-contact-action:hover { text-decoration: underline; }
+
+/* Compact KPI navigation and mobile dashboard. */
+.workshop-admin-shell .workshop-tile-kpi {
+  grid-column: 1 / -1;
+  grid-template: auto / auto 1fr;
+  align-items: center;
+  min-height: 3.25rem;
+  padding-right: 2rem;
+}
+.workshop-tile-kpi .workshop-tile-arrow { top: 50%; transform: translateY(-50%); }
+.workshop-kpi-grid, .workshop-kpi-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+}
+.workshop-kpi-grid { margin-block: .65rem; }
+.workshop-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: .32rem;
+  min-width: 0;
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.workshop-kpi-card span { font-size: .79rem; font-weight: 650; }
+.workshop-kpi-card strong { color: var(--workshop-brand-red); font-size: clamp(1.15rem, 5vw, 1.65rem); line-height: 1.25; }
+.workshop-kpi-card b, .workshop-kpi-card small { font-size: .77rem; }
+.workshop-kpi-card small, .workshop-kpi-caption { color: var(--muted); font-size: .77rem; }
+.workshop-kpi-total { background: var(--deep); color: #fff; border-color: var(--deep); }
+.workshop-kpi-total strong { color: #fff; }
+.workshop-kpi-fields label { min-width: 0; }
+#kpi-extras { margin-top: 1rem; }
+.workshop-kpi-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .4rem;
+  margin-block: .35rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  padding: .55rem .65rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.workshop-kpi-entry small { color: var(--muted); }
+@media (max-width: 23rem) {
+  .workshop-kpi-fields { grid-template-columns: minmax(0, 1fr); }
+}

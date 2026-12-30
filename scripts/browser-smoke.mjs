@@ -91,6 +91,16 @@ try {
   const readyBooking = { ...booking, id: 'existing-ready', reference_number: '41', name: 'Klant klaar voor afhaling', status: 'ready', pickup_at: preferred + 'T17:00:00Z',
     items: [{ id: 'ready-1', label: '91', type: 'ski', status: 'ready' }] };
   const allBookings = [booking, readyBooking];
+  let kpiSettings = null;
+  let kpiNewSkis = 0;
+  let kpiExtras = [];
+  const kpi = () => kpiSettings ? {
+    settings:kpiSettings, new_skis:kpiNewSkis, new_snowboards:0, total_skis:kpiSettings.baseline_skis+kpiNewSkis,
+    total_snowboards:kpiSettings.baseline_snowboards, ski_total_cents:(kpiSettings.baseline_skis+kpiNewSkis)*kpiSettings.ski_cents,
+    snowboard_total_cents:kpiSettings.baseline_snowboards*kpiSettings.snowboard_cents,
+    extra_total_cents:kpiSettings.baseline_extra_cents+kpiExtras.reduce((s,e)=>s+e.amount_cents,0),
+    total_cents:(kpiSettings.baseline_skis+kpiNewSkis)*kpiSettings.ski_cents+kpiSettings.baseline_snowboards*kpiSettings.snowboard_cents+kpiSettings.baseline_extra_cents+kpiExtras.reduce((s,e)=>s+e.amount_cents,0), extras:kpiExtras
+  } : {settings:null,extras:[]};
   const week = { available: 2, used: 1, total: 2, sessions: [], blocked: [], late: [], absences: [], absence_conflicts: [], handover: {} };
   await page.route('**/api/workshop-admin**', async route => {
     const req = route.request();
@@ -101,6 +111,18 @@ try {
         return route.fulfill({ json: { signedIn: true } });
       }
       if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
+      if (data.area === 'kpi') {
+        if (data.action === 'save-settings') {
+          assert.equal(data.revision,0);
+          kpiSettings = { cutover_at:new Date().toISOString(), baseline_skis:data.skis,baseline_snowboards:data.snowboards,
+            ski_cents:data.skiCents,snowboard_cents:data.snowboardCents,baseline_extra_cents:data.extraCents,revision:1 };
+        } else if (data.action === 'add-extra') {
+          kpiExtras.push({id:data.id,description:data.description,amount_cents:data.amountCents,created_at:new Date().toISOString()});
+        } else if (data.action === 'void-extra') {
+          kpiExtras = kpiExtras.filter(e=>e.id!==data.id);
+        } else throw new Error('Unexpected KPI action');
+        return route.fulfill({ json:kpi() });
+      }
       if (data.action === 'schedule-pickup') {
         assert.equal(data.id, readyBooking.id);
         assert.equal(data.previous, readyBooking.pickup_at);
@@ -138,6 +160,7 @@ try {
       }
       if (data.action === 'item-status') {
         assert.equal(data.id, 'item-1');
+        if (data.status === 'collected' && booking.items[0].status !== 'collected' && kpiSettings) kpiNewSkis++;
         booking.items[0].status = data.status;
         booking.status = data.status;
         if (data.status === 'ready') booking.pickup_url = pickupUrl;
@@ -155,6 +178,7 @@ try {
     }
     if (!authorized) return route.fulfill({ status: 401, json: { error: 'Meld je aan als beheerder.' } });
     const params = new URL(req.url()).searchParams;
+    if (params.has('kpi')) return route.fulfill({ json:kpi() });
     if (params.has('week')) return route.fulfill({ json: week });
     if (params.has('overview')) return route.fulfill({ json: {
       drop: [], pickup: [], planned: Number(booking.status === 'planned'),
@@ -172,12 +196,32 @@ try {
   await page.getByRole('button', { name: 'Aanmelden' }).click();
   const tiles = page.getByRole('navigation', { name: 'Werkplaatstaken' });
   await tiles.waitFor();
-  assert.equal(await tiles.getByRole('link').count(), 4);
+  assert.equal(await tiles.getByRole('link').count(), 5);
   assert.equal(await page.locator('.workshop-brand').evaluate(el => getComputedStyle(el).color), 'rgb(184, 32, 24)');
   assert.equal(await tiles.locator('.workshop-tile-symbol').first().evaluate(el => getComputedStyle(el).color), 'rgb(184, 32, 24)');
   await page.locator('#workshop-overview .workshop-flow-link[data-status="ready"]').first().waitFor();
   assert.equal(await page.locator('#workshop-overview .workshop-flow-link[data-status="ready"] .workshop-badge').first().evaluate(el => getComputedStyle(el).color), 'rgb(22, 72, 45)');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await tiles.getByRole('link',{name:'KPI',exact:true}).click();
+  await page.getByRole('heading',{name:'KPI',exact:true}).waitFor();
+  await page.getByLabel('Beginaantal paren ski’s').fill('32');
+  await page.getByLabel('Beginaantal snowboards').fill('31');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Beginsituatie activeren'}).click();
+  await page.getByText('Beginsituatie en tarieven opgeslagen.').waitFor();
+  assert.equal(await page.locator('#kpi-skis').textContent(),'32');
+  assert.equal(await page.locator('#kpi-snowboards').textContent(),'31');
+  await page.getByLabel('Omschrijving (zonder klantgegevens)').fill('Herstelling belag');
+  await page.getByLabel('Extra bedrag (€)',{exact:true}).fill('7.50');
+  await page.getByRole('button',{name:'Bedrag toevoegen'}).click();
+  await page.getByText('Extra bedrag toegevoegd.').waitFor();
+  assert.ok((await page.locator('#kpi-extra-total').textContent()).includes('7,50'));
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Corrigeer registratie: Herstelling belag'}).click();
+  await page.getByText('Extra bedrag ingetrokken.').waitFor();
+  assert.ok((await page.locator('#kpi-extra-total').textContent()).includes('0,00'));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByRole('link',{name:'Overzicht'}).click();
   await page.getByRole('link', { name: /Afhalen gepland/ }).click();
   await page.getByRole('heading', { name: 'Afhalen gepland' }).waitFor();
   await page.locator('#booking-results').getByText(/Afhalen ·/).waitFor();
@@ -294,6 +338,9 @@ try {
   await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('history');
   await page.locator('#booking-results .workshop-record > summary').click();
   await page.getByText('Label 1 · Paar ski’s · Afgehaald', { exact: true }).waitFor();
+  await page.getByRole('link',{name:'Overzicht'}).click();
+  await tiles.getByRole('link',{name:'KPI',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#kpi-skis').textContent==='33');
 
   let pickup = 0;
   let pickupAt = null;
